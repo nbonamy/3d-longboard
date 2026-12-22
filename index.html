@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d26">
+  <title>Sundive • Downhill Longboarding</title>
+  <link rel="icon" href="./sun.svg">
+</head>
+<body data-state="loading">
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4m-8 16v-5H3m18 0h-5v5"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.7"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8" stroke-width="3.2"/></symbol>
+    <symbol id="stopwatch" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></symbol>
+    <symbol id="bend" viewBox="0 0 24 24"><path d="M5 21v-3Q5 13 10 9l8-6m-7 0h7v7" stroke-width="3"/></symbol>
+    <symbol id="sharp" viewBox="0 0 24 24"><path d="M5 21V11a4 4 0 0 1 4-4h12m-5-5 5 5-5 5" stroke-width="3"/></symbol>
+    <symbol id="hairpin" viewBox="0 0 24 24"><path d="M4 21V10a7 7 0 0 1 14 0v7m-5-5 5 5 4.5-5" stroke-width="3"/></symbol>
+    <symbol id="narrow" viewBox="0 0 24 24"><path d="M4 22v-5l4-7V2m12 20v-5l-4-7V2" stroke-width="2.8"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  </svg>
+
+  <canvas id="view" aria-label="The coast road at Cape Alora"></canvas>
+  <div id="loading" role="status"><img alt="" src="./sun.svg"><span>Loading Cape Alora</span></div>
+  <div id="error" role="alert">Couldn’t load the coast. Check that WebGL 2 is available and reload.</div>
+
+  <div id="settings">
+    <button class="round" id="sound" aria-label="Mute" title="Sound (M)"><svg><use href="#audio"/></svg></button>
+    <button class="round" id="fullscreen" aria-label="Full screen" title="Full screen (F)"><svg><use href="#expand"/></svg></button>
+  </div>
+
+  <main>
+    <div id="home">
+      <div class="eyebrow"><img alt="" src="./sun.svg">Downhill longboarding</div>
+      <h1 aria-label="Sundive">
+        <svg viewBox="0 0 481 102" role="img" aria-label="Sundive">
+          <g transform="translate(22 1) skewX(-12)" fill="currentColor" fill-rule="evenodd">
+            <path d="M0 100V78h39V62H15Q0 62 0 46V18Q0 0 19 0H65V22H26V39H50Q65 39 65 54V82Q65 100 46 100Z"/>
+            <path d="M71 0H97V78H111V0H137V81Q137 100 117 100H91Q71 100 71 81Z"/>
+            <path d="M144 100V0H170L189 49V0H213V100H187L168 51V100Z"/>
+            <path d="M220 100V0H263Q289 0 289 25V75Q289 100 263 100ZM246 78H255Q263 78 263 69V31Q263 22 255 22H246Z"/>
+            <path d="M296 0H322V100H296ZM327 0H354L364 70L374 0H401L381 100H347Z"/>
+            <path d="M405 100V0H459V22H431V39H457V60H431V78H459V100Z"/>
+          </g>
+        </svg>
+      </h1>
+      <div class="course"><svg><use href="#pin"/></svg>Cape Alora <b></b> <span id="length"></span><b></b><span id="drop"></span></div>
+      <button class="primary" id="start">Start ride <svg><use href="#arrow"/></svg></button>
+      <p id="personal"></p>
+    </div>
+
+    <section id="panel" aria-live="polite">
+      <div class="eyebrow"><img alt="" src="./sun.svg"><span id="event"></span></div>
+      <h2></h2>
+      <p id="message"></p>
+      <div id="stats">
+        <div><strong id="peak"></strong> km/h <small>Top speed</small></div>
+        <div><strong id="longest"></strong> m <small>Longest slide</small></div>
+      </div>
+      <div class="choices">
+        <button id="continue" class="primary"><span></span><svg><use href="#arrow"/></svg></button>
+        <button id="restart">Restart</button>
+        <button id="menu">Back to menu</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="keys">
+    <span><kbd>←</kbd><kbd>→</kbd> Carve</span>
+    <span><kbd>↑</kbd> Tuck</span>
+    <span><kbd>Space</kbd> Slide</span>
+  </div>
+
+  <div id="hud">
+    <div id="clock">
+      <div><svg><use href="#stopwatch"/></svg><time>0:00.00</time></div>
+      <progress id="progress" value="0" max="1640" aria-label="Descent progress"></progress>
+      <span id="remaining"></span>
+    </div>
+    <button class="round" id="pause" aria-label="Pause" title="Pause (Esc)"><svg><use href="#pause-icon"/></svg></button>
+    <div id="pace"><strong id="speed">86</strong><span>km/h</span><em id="stance"></em></div>
+    <canvas id="route" width="384" height="360" aria-hidden="true"></canvas>
+    <div id="warning"><svg><use href="#bend"/></svg><span></span></div>
+    <div id="touch">
+      <div>
+        <button class="round" data-action="left" aria-label="Carve left"><svg class="flip"><use href="#chevron"/></svg></button>
+        <button class="round" data-action="right" aria-label="Carve right"><svg><use href="#chevron"/></svg></button>
+      </div>
+      <div>
+        <button class="round" data-action="slide">Slide</button>
+        <button class="round" data-action="tuck">Tuck</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
