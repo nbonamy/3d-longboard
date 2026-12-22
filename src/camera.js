@@ -43,13 +43,13 @@ export function cover(camera, board, a, seconds) {
 // rear wheels to a stable screen height even as speed opens up the lens.
 export function chaseCamera() {
   let yaw, bank, pitch, height, look
-  return function follow(camera, a, dt, touch, cut = false) {
+  return function follow(camera, a, dt, touch, cut = false, grid = 0) {
     const ease = (v, goal, rate) => cut || v === undefined ? goal : mix(v, goal, 1 - Math.exp(-dt * rate))
     const r = road(a.s)
     const portrait = clamp((1.1 - camera.aspect) * 1.85)
     const pace = smooth((a.speed - 13) / 21)
     const ahead = r.heading + a.angle
-    const back = 3.03 + portrait * .72 - a.tuck * .21 + .12 * pace
+    const back = 3.03 + portrait * .72 - a.tuck * .21 + .12 * pace + grid * .75
 
     // Place the eye behind the actual velocity vector. A small delay in
     // the boom lets the rider cut across the frame on a change of edge.
@@ -57,13 +57,14 @@ export function chaseCamera() {
     look = ease(look, ahead + .105 * a.lean, 8)
     bank = ease(bank, -.052 * a.lean + .11 * r.bank, 5.5)
     height = ease(height, 1.96 - .49 * a.tuck - .57 * a.slide - .124 * pace + portrait * .33, 7.5)
-    const shift = a.x - Math.sin(yaw - r.heading) * back - .5 * r.curve * back ** 2
+    const lane = a.x * (1 - .54 * grid)
+    const shift = lane - Math.sin(yaw - r.heading) * back - .5 * r.curve * back ** 2
     const ground = road(a.s - back)
     camera.position.copy(ground.at(clamp(shift, -4.87, 4.87))).addScaledVector(up, height)
 
     const fov = 57.5 + 10.8 * pace + 4.4 * a.tuck + portrait * 13.5
     const down = touch ? (portrait > .5 ? .415 : .585) : .691
-    const target = r.at(a.x + .21 * a.slide * a.slideSide)
+    const target = r.at(lane + .21 * a.slide * a.slideSide)
     const aim = Math.atan((camera.position.y - target.y - .032) / back) - Math.atan(down * Math.tan(fov * Math.PI / 360))
     pitch = ease(pitch, aim, 10.5)
     const bearing = Math.atan2(target.x - camera.position.x, camera.position.z - target.z)

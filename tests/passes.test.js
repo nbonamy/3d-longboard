@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { run, step, retry } from '../src/run.js'
+import { run, step, totalTime, STEP } from '../src/run.js'
 import { passes, clearance, offset } from '../src/passes.js'
 import { WIDTH } from '../src/road.js'
 
@@ -11,7 +11,7 @@ test('each obstacle blocks a real line and leaves a rideable gap', () => {
     for (let x = -WIDTH; x <= WIDTH; x += .05) {
       const a = { ...run(), s, x }
       step(a)
-      if (a.status === 'out') {
+      if (a.penalty) {
         assert.equal(a.hit, p.kind)
         blocked = true
         free = 0
@@ -33,22 +33,41 @@ test('the centre line is blocked in both directions and a close pass is measured
       step(fail)
       step(ride)
     }
-    assert.equal(fail.status, 'out')
+    assert.equal(fail.status, 'riding')
+    assert.equal(fail.penalty, 2)
+    assert.equal(ride.penalty, 0)
     assert.equal(fail.hit, p.kind)
     assert.equal(ride.status, 'riding')
     assert.ok(ride.nearMiss && ride.nearMiss.gap > 0 && ride.nearMiss.gap < .65)
   }
 })
 
-test('bailouts never drop the player inside a hazard or on a blind approach', () => {
-  for (let s = 90; s < 1640; s++) {
-    const a = retry({ ...run(), s, time: 37, longest: 20, peak: 33 })
-    assert.ok(a.s <= s - 36 && a.s > s - 215, 'retry at ' + s)
+test('every road exit returns to a clear line at the same distance and costs two seconds', () => {
+  for (let s = 0; s < 1639; s++) {
+    const a = { ...run(), s, x: 5.2, time: 37, penalty: 2, longest: 20, peak: 33 }
+    step(a)
     assert.equal(a.status, 'riding')
-    for (const p of passes) assert.ok(a.s < p.start + offset(a, p) - 26 || a.s > p.end + offset(a, p) + 4)
-    if (a.s > 0) assert.deepEqual([a.time, a.peak, a.longest], [37, 33, 20])
-    for (let i = 0; i < 120; i++) step(a)
-    assert.equal(a.status, 'riding', 'no setup time at ' + s)
+    assert.ok(a.s >= s && a.s < s + .25)
+    for (const p of passes) {
+      if (s >= p.start + offset(a, p) - 25 && s <= p.end + offset(a, p))
+        assert.ok(clearance(a, p) > .5, p.kind + ' at ' + s)
+    }
+    assert.deepEqual([a.penalty, a.peak, a.longest], [4, 33, 20])
+    assert.equal(totalTime(a), 41 + STEP)
+    for (let i = 0; i < 72; i++) step(a)
+    assert.equal(a.penalty, 4, 'repeated impact at ' + s)
+    assert.ok(a.s > s)
+  }
+})
+
+test('a late steering release on rejoin leaves room to clear the next obstacle', () => {
+  for (const [s, steer, slide = false] of [[138, 1], [312, -1], [879, -1], [888, -1, true], [912, -1, true], [1197, 1]]) {
+    const a = { ...run(), s, x: 5.2 * steer, angle: .31 * steer, steer, lean: .9 * steer,
+      slide: +slide, slideSide: slide ? steer : 0, tuck: +!slide }
+    // Let the player take a quarter second to release the held direction.
+    for (let i = 0; i < 72; i++) step(a, { steer: i < 30 ? steer : 0, tuck: !slide, slide })
+    assert.equal(a.penalty, 2, 'second impact at ' + s)
+    assert.equal(a.hit, 'edge')
   }
 })
 
@@ -70,10 +89,10 @@ test('the approaching car stays in the uphill lane and closes at its own speed',
       step(clear)
     }
     assert.equal(a.hit, 'car')
-    assert.ok(a.s < 817 && a.carS < 817)
+    assert.equal(a.penalty, 2)
+    assert.ok(a.s > a.carS && a.carS < 817)
     assert.equal(clear.status, 'riding')
     assert.ok(clear.carS < clear.s)
-    const reset = retry(a)
-    assert.ok(reset.carS - reset.s > 90)
+    assert.ok(Math.abs(a.carS - clear.carS) < 1e-8)
   }
 })

@@ -80,12 +80,13 @@ test('throwing away grip on a fast hairpin forces a run wide', () => {
   const bend = bends.find(b => b.speed < 18)
   const a = Object.assign(run(), { s: bend.start, speed: 28 })
   assert.ok(road(bend.start + bend.length / 2).curve * a.speed ** 2 > 10)
-  ride(a, 5, bend.sign, true)
-  assert.equal(a.status, 'out')
-  assert.ok(Math.abs(a.x) >= LIMIT)
-  const stopped = { ...a }
-  ride(a, 3, -bend.sign)
-  assert.deepEqual(a, stopped)
+  while (a.status === 'riding' && !a.penalty && a.time < 5) step(a, { steer: bend.sign, tuck: true })
+  assert.equal(a.status, 'riding')
+  assert.equal(a.penalty, 2)
+  assert.ok(Math.abs(a.x) < WIDTH)
+  const back = a.s
+  ride(a, .5, bend.sign)
+  assert.ok(a.s > back + 7 && Math.abs(a.x) < LIMIT)
 })
 
 test('a full run can be ridden with keyboard inputs and a clean finish freezes the result', () => {
@@ -98,6 +99,7 @@ test('a full run can be ridden with keyboard inputs and a clean finish freezes t
   }
   assert.equal(a.status, 'finish', JSON.stringify(a))
   assert.equal(a.s, LENGTH)
+  assert.equal(a.penalty, 0)
   assert.ok(max < WIDTH && a.time > 50 && a.time < 115)
   assert.ok(a.peak > 21 && a.longest > 10)
   const stopped = { ...a }

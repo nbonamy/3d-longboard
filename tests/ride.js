@@ -4,8 +4,10 @@ import { chromium } from 'playwright'
 import { Matrix4, Vector3 } from 'three'
 import { poseRider, SOLE, WHEEL, TRUCK, PUCK, SIDES } from '../src/pose.js'
 import { surface, bends, road, LENGTH } from '../src/road.js'
-import { run, step, STEP, retry } from '../src/run.js'
+import { run, step, STEP, totalTime } from '../src/run.js'
+import { time } from '../src/hud.js'
 import { line } from './line.js'
+import { controller } from './controller.js'
 
 const url = new URL(process.env.GAME_URL || 'http://127.0.0.1:4197/')
 const dir = '.check/screens'
@@ -42,7 +44,7 @@ function observe(joints) {
   }
   gl.texSubImage2D = function(...args) {
     const data = args.at(-1)
-    if (data instanceof Float32Array && data.length === 16 * joints) gpu.palette = Array.from(data)
+    if (data instanceof Float32Array && data.length === 32 * joints) gpu.palette = Array.from(data.subarray(0, 16 * joints))
     return upload.apply(this, args)
   }
   let now = 0
@@ -93,30 +95,6 @@ function measure(frame, state, maxima) {
     const p = point('hand' + state.slideSide, ...PUCK)
     gap('glove', p.y - surface(p, state.s).y)
     maxima.contacts++
-  }
-}
-
-async function controller(page, touch) {
-  const keys = { left: 'ArrowLeft', right: 'ArrowRight', tuck: 'ArrowUp', slide: 'Space' }
-  const session = touch && await page.context().newCDPSession(page)
-  const centers = {}
-  if (touch) for (const [id, name] of Object.keys(keys).entries()) {
-    const { x, y, width, height } = await page.locator('[data-action=' + name + ']').boundingBox()
-    centers[name] = { x: x + width / 2, y: y + height / 2, id: id + 1 }
-  }
-  let held = []
-  return async ({ steer = 0, tuck = false, slide = false } = {}) => {
-    const next = [steer < 0 && 'left', steer > 0 && 'right', tuck && 'tuck', slide && 'slide'].filter(Boolean)
-    if (String(next) === String(held)) return
-    if (touch) {
-      if (held.length) await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      if (next.length) await session.send('Input.dispatchTouchEvent',
-        { type: 'touchStart', touchPoints: next.map(n => centers[n]) })
-    } else {
-      for (const action of held) if (!next.includes(action)) await page.keyboard.up(keys[action])
-      for (const action of next) if (!held.includes(action)) await page.keyboard.down(keys[action])
-    }
-    held = next
   }
 }
 
@@ -241,33 +219,49 @@ async function ride(label, width, height, touch) {
     await click('restart')
   } else await page.keyboard.press('r')
   assert.equal((await tick()).s, 0)
-  // The unsteered rider must run straight off the first bend.
-  let frame
-  for (let i = 0; i < 50; i++) {
-    frame = await tick(100)
-    if (frame.mode === 'out') break
-  }
-  assert.equal(frame.mode, 'out')
-  assert.ok(frame.s < 115)
-  assert.equal(await page.textContent('h2'), 'Ran wide')
-  await click('continue')
-  assert.equal((await tick()).s, 0)
-  // Follow the centre line straight into the first closure.
+  // Miss the first bend, then hold the centre line into the first closure.
+  // Both impacts must leave controls live and add time without losing ground.
   const crash = run()
-  while (crash.status === 'riding' && crash.s < 400) {
-    const input = line(crash, false, [])
+  let previous = 0, penalty = 0
+  while (crash.s < 365 && crash.time < 30) {
+    const input = crash.penalty ? line(crash, false, []) : {}
     await drive(input)
     for (let i = 0; i < 12; i++) step(crash, input)
-    frame = await tick(100)
+    const frame = await tick(100)
+    assert.equal(frame.mode, 'riding')
+    assert.ok(frame.s > previous && Math.abs(frame.s - crash.s) < 1e-5)
+    previous = frame.s
+    if (crash.penalty !== penalty) {
+      penalty += 2
+      assert.equal(crash.penalty, penalty)
+      assert.equal(crash.hit, penalty === 2 ? 'edge' : 'works')
+      assert.equal(await page.isVisible('#panel'), false)
+      assert.equal(await page.innerText('#penalty'), '+2 s')
+      assert.equal(await page.innerText('time'), time(totalTime(crash)))
+      await snap('penalty-' + crash.hit)
+    }
+  }
+  assert.equal(penalty, 4)
+  assert.equal(await page.isVisible('#penalty'), false)
+  if (!touch) {
+    while (crash.status === 'riding' && crash.time < 110) {
+      const input = line(crash)
+      await drive(input)
+      for (let i = 0; i < 12; i++) step(crash, input)
+      const frame = await tick(100)
+      assert.equal(frame.mode, crash.status)
+      assert.ok(Math.abs(frame.s - crash.s) < 1e-5)
+    }
+    assert.equal(crash.status, 'finish')
+    assert.equal(await page.innerText('#panel h2'), time(totalTime(crash)))
+    assert.equal(await page.innerText('#fines strong'), '+' + crash.penalty)
+    assert.equal(await page.innerText('#message'), 'Personal best ' + time(a.time))
+    await snap('penalty-finish')
+    await click('continue')
+    await tick()
+    assert.equal(await page.isVisible('#penalty'), false)
   }
   await drive()
-  assert.equal(frame.mode, 'out')
-  assert.equal(crash.hit, 'works')
-  assert.equal(await page.textContent('h2'), 'Hit a barrier')
-  await page.waitForTimeout(330)
-  await snap('out')
-  await click('continue')
-  assert.ok(Math.abs((await tick()).s - retry(crash).s) < 1e-5)
   await click('pause')
   await click('menu')
   assert.equal((await tick()).mode, 'menu')

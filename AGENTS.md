@@ -7,3 +7,7 @@ Keep `@nbonamy/3d` pinned to the same full GitHub commit in package.json and pac
 Check the active copy with `node -p "require.resolve('@nbonamy/3d')"`. In local mode the path ends in /3d/engine/index.js outside this project. Run `npm ci` here to restore the pin. Restart Vite after switching.
 
 Run `npm test` for physics and contact checks. Run `npm run build` then `npm run preview` to serve the relative production build at http://127.0.0.1:4197/. With that preview running, use `npm run smoke` for the Playwright ride. Install the matching Chromium shell with `npx playwright install chromium --only-shell` if needed.
+
+For local multiplayer use Node.js 24+ and the sibling `../3d-games-server` checkout with its dependencies installed. Vite loads its browser client and room library in a private loopback preview. Each Vite process has its own rooms, so use the same URL for both players. Run `npm run multiplayer:test` against the production preview.
+
+To use a separate local shared service instead, set `GAMES_API=http://127.0.0.1:8787` before starting Vite. The service must accept game ID `sundive`. The built game loads `/api/multiplayer.js` on demand and uses same-origin `/api/realtime`. See `../3d-games-server/INTEGRATION.md` for the room contract.

@@ -7,20 +7,23 @@ import { paint, jersey } from './art.js'
 import { materials, sky } from './light.js'
 import { ridingKit } from './kit.js'
 
-export function world(rider) {
+export function world(rider, rival) {
   const clothing = ridingKit(rider.rig)
+  const other = ridingKit(rival.rig, true)
   return {
     build() {
       const b = createModelBuilder(64, { seed: 3462 })
       coastline(b)
       obstacles(b)
       for (const mesh of clothing) b.skinned(mesh)
+      for (const mesh of other) b.skinned(mesh)
       return b.finish()
     },
     sky, aperture: 0,
     textures: {
       banner: banner(),
       kit: paint(1024, 512, jersey),
+      blueKit: paint(1024, 512, (ctx, w, h) => jersey(ctx, w, h, true)),
       cutout: brushAtlas(),
     },
     atmosphere: { cover: .235, offset: 1.26 },
@@ -45,6 +48,8 @@ export function world(rider) {
         { size: [.225, .25], opacity: .78 },
         ...Array.from({ length: 4 }, () => ({ size: [.143, .18], opacity: .89 })),
         { size: [2.16, 4.65], opacity: .86 },
+        { size: [.64, 1.28], opacity: .59 },
+        { size: [.24, .26], opacity: .76 },
       ],
     },
   }

@@ -1,33 +1,41 @@
-import { checkPass, coupe, carStart } from './passes.js'
+import { checkPass, coupe, carStart, passes } from './passes.js'
 import { road, bends, smooth, clamp, LENGTH, WIDTH, LIMIT } from './road.js'
 
 export const STEP = 1 / 120
+export const PENALTY = 2
+export const totalTime = a => a.time + a.penalty
 const G = 9.81, LAUNCH = 24
 const shift = (v, active, duration) => clamp(v + (active ? STEP : -STEP) / duration)
 const approach = (v, goal, rate) => v + (goal - v) * (1 - Math.exp(-rate * STEP))
 
 export function run() {
   return {
-    status: 'riding', s: 0, x: 0, angle: 0, speed: LAUNCH, peak: LAUNCH, time: 0,
+    status: 'riding', s: 0, x: 0, angle: 0, speed: LAUNCH, peak: LAUNCH, time: 0, penalty: 0, impactAt: -10,
     steer: 0, lean: 0, tuck: 0, slide: 0, slideSide: 0, slip: 0, drift: 0, longest: 0,
     carS: carStart, shoulder: 0, grip: 0, hooked: false, rush: 0, closest: Infinity, nearMiss: null, hit: null,
   }
 }
 
-// Start each retry on a clear approach. At a hairpin give the rider enough
-// time to choose a line before loading the trucks.
-const starts = [0, 105, 166, 244, 344, 440, 509, 638, 747, 795, 884, 962, 1061, 1156, 1226, 1305, 1419, 1463, 1539]
-export function retry(prev) {
-  const a = run()
-  a.s = starts.findLast(s => s <= prev.s - 44) ?? 0
-  if (a.s) {
-    a.time = prev.time
-    a.peak = prev.peak
-    a.longest = prev.longest
-    if (a.s > 830) a.carS = 620
-    if (Math.abs(road(a.s).curve) > .014 || [638, 1061, 1305].includes(a.s)) a.speed = 19
-  }
-  return a
+// Keep distance, traffic and momentum. Pick an open lane and aim into
+// the next few metres of road so a reset never drops you into a barrier.
+function rejoin(a, hit) {
+  const { s, carS } = a
+  const tight = Math.abs(road(s + 10).curve) > .018
+  a.speed = Math.min(a.speed, tight ? 18 : 27)
+  // Allow for the last bit of turn as the rider releases the loaded trucks.
+  a.angle = road(s + a.speed * .38).heading - road(s).heading - .65 * a.steer / a.speed
+  a.penalty += PENALTY
+  a.impactAt = a.time
+  a.hit = hit
+  // End the scoring streak but keep the rider in the current pose.
+  a.drift = a.shoulder = a.rush = 0
+  a.closest = Infinity
+  a.nearMiss = null
+  // Use the open lane at a closure, pass vehicles on the far side,
+  // and stay on the centre line through the gallery.
+  const next = passes.find(p => p === coupe
+    ? carS >= s - 3 && carS < s + 53 : p.start <= s + 32 && p.end >= s - 2)
+  a.x = next?.side ? -2.7 * next.side : next?.x ? -2.1 * Math.sign(next.x) : 0
 }
 
 export function corner(state) {
@@ -35,7 +43,7 @@ export function corner(state) {
     && b.start - state.s <= Math.max(85, 3.8 * state.speed) && state.s < b.end - 24)
 }
 
-export function step(a, { steer = 0, slide = false, tuck = false } = {}) {
+export function step(a, { steer = 0, slide = false, tuck = false, carS, draft = 0 } = {}) {
   if (a.status !== 'riding') return
   const r = road(a.s)
   // Soft initial travel for short taps. Unweight the trucks quickly when
@@ -82,7 +90,7 @@ export function step(a, { steer = 0, slide = false, tuck = false } = {}) {
 
   // The sideways component of wheel travel dissipates energy in a slide.
   // Pushing farther across the fall line sheds more speed. Ease out to roll.
-  const drag = (.00265 - .00169 * a.tuck - .00093 * a.slide) * a.speed ** 2
+  const drag = (.00265 - .00169 * a.tuck - .00093 * a.slide) * a.speed ** 2 * (1 - .5 * draft)
   const scrub = .27 * a.grip ** 2 + Math.abs(Math.sin(a.slip)) * (1.74 + (4.9 + .8 * slideLoad) * check)
   a.speed = Math.max(4, a.speed + STEP * (gravity - drag - .118 - scrub - 6.7 * a.shoulder))
   a.peak = Math.max(a.peak, a.speed)
@@ -98,11 +106,12 @@ export function step(a, { steer = 0, slide = false, tuck = false } = {}) {
     a.drift += a.speed * STEP
     a.longest = Math.max(a.longest, a.drift)
   } else a.drift = 0
-  if (a.s >= 695 && a.carS > 620) {
+  if (carS !== undefined) a.carS = carS
+  else if (a.s >= 695 && a.carS > coupe.stop) {
     const lane = road(a.carS)
-    a.carS -= coupe.speed * STEP / Math.hypot(1 - lane.curve * coupe.x, lane.grade)
+    a.carS = Math.max(coupe.stop, a.carS - coupe.speed * STEP / Math.hypot(1 - lane.curve * coupe.x, lane.grade))
   }
-  checkPass(a)
-  if (Math.abs(a.x) >= LIMIT) a.status = 'out'
-  else if (a.s >= LENGTH) a.status = 'finish'
+  const hit = checkPass(a) || (Math.abs(a.x) >= LIMIT ? 'edge' : null)
+  if (hit) rejoin(a, hit)
+  if (a.s >= LENGTH) a.status = 'finish'
 }

@@ -69,11 +69,16 @@ export function materials() {
   }).join('\n')
   return {
     types: { cutout: 19 },
-    surfaces: [{ id: 10, texture: 'kit', roughness: .8 }, { id: 20, texture: 'banner', roughness: .8 }],
+    surfaces: [
+      { id: 10, texture: 'kit', roughness: .8 },
+      { id: 20, texture: 'banner', roughness: .8 },
+      { id: 26, texture: 'blueKit', roughness: .8 },
+    ],
     shader: {
-      uniforms: { uDetail: { value: detailMap() } },
+      uniforms: { uDetail: { value: detailMap() }, uRival: { value: 0 } },
       fragment: /* glsl */ `
       uniform sampler2D uDetail;
+      uniform float uRival;
       float sunKey(vec3 p,vec3 n){
         #ifdef SURFACE_HDR
           return visible(p,n);
@@ -145,6 +150,12 @@ export function materials() {
       }
 
       bool shadeSurface(float id, vec3 p, vec3 n, vec3 v, vec3 color, vec2 uv, out vec3 rgb) {
+        if(id>=24.){
+          // Screen-space coverage keeps the silhouette legible through a pass.
+          float coverage=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(coverage>=uRival) discard;
+          id-=16.;
+        }
         if(id==19.){
           vec4 plant=texture(cutoutMap,uv);
           if(plant.a<.45)discard;

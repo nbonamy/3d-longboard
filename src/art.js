@@ -44,12 +44,14 @@ export function emblem(ctx, x, y, radius) {
   ctx.restore()
 }
 
-export function jersey(ctx, w, h) {
-  ctx.fillStyle = cream
+export function jersey(ctx, w, h, rival = false) {
+  const accent = rival ? '#24cbf6' : orange, trim = rival ? cream : gold
+  const base = rival ? '#13538d' : cream
+  ctx.fillStyle = base
   ctx.fillRect(0, 0, w, h)
   for (const [y, size, color] of [
-    [0, 80, orange], [80, 5, ink], [92, 3, gold], [428, 7, orange],
-    [442, 20, gold], [462, 19, orange], [481, 31, ink],
+    [0, 80, accent], [80, 5, ink], [92, 3, trim], [428, 7, accent],
+    [442, 20, trim], [462, 19, accent], [481, 31, ink],
   ]) {
     ctx.fillStyle = color
     ctx.fillRect(0, y, w, size)
@@ -63,7 +65,7 @@ export function jersey(ctx, w, h) {
   emblem(ctx, 0, 0, 114)
   ctx.restore()
   emblem(ctx, 109, 188, 42)
-  ctx.fillStyle = ink
+  ctx.fillStyle = rival ? cream : ink
   ctx.textAlign = 'center'
   ctx.font = 'italic 1000 63px "Barlow Condensed", sans-serif'
   ctx.fillText('SUNDIVE', 512, 404, 263)

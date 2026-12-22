@@ -10,6 +10,8 @@
 <body data-state="loading">
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="pair" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.3 3.3 0 0 1 0 6m2 3.5Q22 16 22 20"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
     <symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
@@ -49,7 +51,10 @@
         </svg>
       </h1>
       <div class="course"><svg><use href="#pin"/></svg>Cape Alora <b></b> <span id="length"></span><b></b><span id="drop"></span></div>
-      <button class="primary" id="start">Start ride <svg><use href="#arrow"/></svg></button>
+      <div id="play">
+        <button class="primary" id="start">Start ride <svg><use href="#arrow"/></svg></button>
+        <button class="primary" id="multiplayer"><svg><use href="#pair"/></svg> Multiplayer</button>
+      </div>
       <p id="personal"></p>
     </div>
 
@@ -60,11 +65,37 @@
       <div id="stats">
         <div><strong id="peak"></strong> km/h <small>Top speed</small></div>
         <div><strong id="longest"></strong> m <small>Longest slide</small></div>
+        <div id="fines" hidden><strong></strong> s <small>Penalties</small></div>
       </div>
       <div class="choices">
         <button id="continue" class="primary"><span></span><svg><use href="#arrow"/></svg></button>
         <button id="restart">Restart</button>
         <button id="menu">Back to menu</button>
+      </div>
+    </section>
+
+    <section id="room" aria-labelledby="room-title">
+      <div class="eyebrow"><img alt="" src="./sun.svg"><span id="room-event">Cape Alora • Head to head</span></div>
+      <h2 id="room-title">Multiplayer</h2>
+      <div id="entry">
+        <label for="initials">Initials <small>Optional</small></label>
+        <input id="initials" maxlength="3" placeholder="AAA" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="primary" id="create">Create room <svg><use href="#arrow"/></svg></button>
+        <form id="join-form">
+          <label for="invite">Join with a code</label>
+          <input id="invite" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="join" class="primary">Join <svg><use href="#arrow"/></svg></button>
+        </form>
+      </div>
+      <button id="copy-code" title="Copy room code" hidden><span id="code"></span><svg><use href="#copy"/></svg></button>
+      <div id="roster" hidden>
+        <div id="mine"><strong></strong><small></small><span></span></div>
+        <div id="theirs"><strong></strong><small></small><span></span></div>
+      </div>
+      <p id="room-message" role="status"></p>
+      <div class="choices">
+        <button class="primary" id="race" hidden><span>Start race</span><svg><use href="#arrow"/></svg></button>
+        <button id="leave">Back to menu</button>
       </div>
     </section>
   </main>
@@ -78,6 +109,7 @@
   <div id="hud">
     <div id="clock">
       <div><svg><use href="#stopwatch"/></svg><time>0:00.00</time></div>
+      <span id="penalty" role="status" hidden></span>
       <progress id="progress" value="0" max="1640" aria-label="Descent progress"></progress>
       <span id="remaining"></span>
     </div>
@@ -85,6 +117,9 @@
     <div id="pace"><strong id="speed">86</strong><span>km/h</span><em id="stance"></em></div>
     <canvas id="route" width="384" height="360" aria-hidden="true"></canvas>
     <div id="warning"><svg><use href="#bend"/></svg><span></span></div>
+    <div id="standing"><strong></strong><span></span></div>
+    <div id="rival"></div>
+    <div id="signal" role="status"></div>
     <div id="touch">
       <div>
         <button class="round" data-action="left" aria-label="Carve left"><svg class="flip"><use href="#chevron"/></svg></button>

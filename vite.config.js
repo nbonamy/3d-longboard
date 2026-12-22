@@ -1,3 +1,5 @@
+import { localRooms } from './scripts/local-rooms.js'
+
 // Keep the shared engine and Three.js cacheable across course changes.
 const groups = [
   { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
@@ -6,6 +8,7 @@ const groups = [
 ]
 
 export default {
+  ...localRooms(),
   base: './',
   resolve: { dedupe: ['three'] },
   build: { rolldownOptions: { output: { codeSplitting: { groups } } } },

@@ -3,7 +3,7 @@ const keys = {
   ArrowUp: 'tuck', KeyW: 'tuck', ArrowDown: 'slide', KeyS: 'slide', Space: 'slide',
 }
 
-export function controls({ status, start, resume, menu, pause, audio, fullscreen }) {
+export function controls({ status, start, resume, menu, pause, audio, fullscreen, roomKey }) {
   const held = new Map()
   const buttons = [...document.querySelectorAll('[data-action]')]
   const active = name => {
@@ -32,7 +32,8 @@ export function controls({ status, start, resume, menu, pause, audio, fullscreen
   function press(event) {
     if (event.altKey || event.metaKey || event.ctrlKey) return
     const code = event.code, mode = status()
-    const riding = mode === 'riding'
+    if (mode === 'room' && roomKey(event)) return
+    const riding = mode === 'riding' || mode === 'race'
     const action = keys[code]
     if (riding && action) {
       event.preventDefault()
@@ -44,10 +45,10 @@ export function controls({ status, start, resume, menu, pause, audio, fullscreen
     if (code === 'Escape' || code === 'KeyP') {
       if (riding) pause()
       else if (mode === 'paused') resume()
-    } else if (code === 'KeyR' && mode !== 'menu') start()
+    } else if (code === 'KeyR' && !['menu', 'room', 'race'].includes(mode)) start()
     else if (code === 'KeyM') audio()
     else if (code === 'KeyF') fullscreen()
-    else if (!riding && (code === 'Enter' || code === 'Space')) {
+    else if (!riding && mode !== 'room' && (code === 'Enter' || code === 'Space')) {
       event.preventDefault()
       if (mode === 'menu') start()
       else resume()
@@ -58,14 +59,14 @@ export function controls({ status, start, resume, menu, pause, audio, fullscreen
   const background = () => {
     held.clear()
     repaint()
-    if (status() === 'riding') pause()
+    if (status() === 'riding' || (status() === 'race' && document.hidden)) pause()
   }
   addEventListener('blur', background)
   document.addEventListener('visibilitychange', () => { if (document.hidden) background() })
 
   for (const button of buttons) {
     button.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || status() !== 'riding') return
+      if (e.button !== 0 || !['riding', 'race'].includes(status())) return
       e.preventDefault()
       button.setPointerCapture(e.pointerId)
       held.set(e.pointerId, button.dataset.action)

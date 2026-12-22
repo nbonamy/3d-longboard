@@ -13,9 +13,15 @@ test('launch into the first right at speed, and miss it without steering', () =>
     const a = after(run(), 2, { tuck })
     assert.ok(a.s > 46, 'launch at least 83 km/h')
     if (tuck) assert.ok(a.speed * 3.6 > 94)
-    after(a, 4, { tuck })
-    assert.equal(a.status, 'out')
-    assert.ok(a.x < 0 && a.s < 115, JSON.stringify(a))
+    while (a.status === 'riding' && !a.penalty && a.time < 6) step(a, { tuck })
+    assert.equal(a.status, 'riding')
+    assert.equal(a.hit, 'edge')
+    assert.equal(a.penalty, 2)
+    assert.ok(a.s > 70 && a.s < 115, JSON.stringify(a))
+    const entry = a.s
+    after(a, .6, { tuck })
+    assert.ok(a.s > entry + 10)
+    assert.equal(a.penalty, 2)
   }
 })
 

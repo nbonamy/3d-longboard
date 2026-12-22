@@ -218,12 +218,21 @@ function limb(i, leg) {
   }
 }
 
-export function ridingKit(rig) {
+export function ridingKit(rig, rival = false) {
   const pieces = []
   function garment(bone, draw, weights = bone) {
     const model = createModelBuilder(64)
     draw(model)
     const { geometry } = model.finish()
+    // Reserve materials 24–30 for the second rider so the camera can fade
+    // them at close range without affecting the local board or its shadows.
+    if (rival) {
+      const { pigment } = geometry.attributes
+      for (let i = 0; i < pigment.count; i++) {
+        pigment.setW(i, pigment.getW(i) + 16)
+        if (pigment.getX(i) > .8 && pigment.getY(i) < .25) pigment.setXYZ(i, .01, .57, 1)
+      }
+    }
     // Paint weights in pattern coordinates, then move the pattern into bind space.
     const { x, y, z } = rig.bone(bone).getWorldPosition(rig.root.position.clone())
     geometry.translate(x, y, z)

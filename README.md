@@ -26,7 +26,17 @@ You launch at 86 km/h. Tap to trim your line or hold to carve. When you let go, 
 
 Steer as you start a slide to choose the planted hand. Use a short slide to trim speed or hold through the bend for a long drift. Lean into the slide to shed more speed, countersteer to carry more pace, and release to grip the road again.
 
-Pick a side around the parked vans, follow the arrows through the lane closures and keep right when the car approaches. Tucking lets you squeeze through a smaller gap. A close pass shows your clearance. After a collision, Enter retries from a clear approach with the clock carried over. R always starts a fresh run.
+Pick a side around the parked vans, follow the arrows through the lane closures and keep right when the car approaches. Tucking lets you squeeze through a smaller gap. A close pass shows your clearance. If you hit an obstacle or run off the road, you keep rolling on a clear line. Each miss adds two seconds to the clock. R starts a fresh solo run.
+
+## Multiplayer
+
+Open the same game in two browser windows. Choose **Multiplayer → Create room** in one. Tap the six-character code to copy it, then enter it under **Join with a code** in the other. The host selects **Start race**. Both boards roll on Go.
+
+You wear orange. Your rival wears blue. Tuck close behind them to draft, then pull out to pass. Riders can pass through each other.
+
+Either rider can pause. The host resumes after a pause or brief disconnect. The first rider across the line can watch the other finish. The fastest time including penalties wins. **Rematch** keeps the room and swaps starting sides. Race times stay separate from your solo best.
+
+Local multiplayer uses the shared room library from the sibling `3d-games-server` checkout. See [local setup](AGENTS.md). Solo runs work offline.
 
 ## Production preview and checks
 
@@ -36,7 +46,9 @@ npm run build
 npm run preview
 ```
 
-The [preview](http://127.0.0.1:4197/) serves the relative build from `dist/`. Append `?basic` for lighter rendering. Run `npm run smoke` in another terminal for two full browser rides using keyboard and emulated multitouch. It checks the rendered camera and joint transforms, captures frames in `.check/screens` and exercises recovery, finish and restart. See [AGENTS.md](AGENTS.md) for engine setup.
+The [preview](http://127.0.0.1:4197/) serves the relative build from `dist/`. Append `?basic` for lighter rendering. Run `npm run smoke` in another terminal for two full browser rides using keyboard and emulated multitouch. It checks the rendered camera and joint transforms, captures frames in `.check/screens` and exercises recovery, finish and restart.
+
+Run `npm run multiplayer:test` to race two independent Chromium players in real time. It checks the shared start, drafting, recovery, finish, rematch and disconnections. Captures go to `.check/multiplayer`.
 
 ## Credits
 

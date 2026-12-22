@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { line } from './line.js'
 import { Vector3, Quaternion } from 'three'
 import { run, step, STEP } from '../src/run.js'
+import { passes } from '../src/passes.js'
 import { poseRider, SOLE, WHEEL, TRUCK, PUCK } from '../src/pose.js'
 import { ridingKit } from '../src/kit.js'
 import { LENGTH, surface } from '../src/road.js'
@@ -80,6 +81,31 @@ test('all world-space rotations stay continuous during a full keyboard run', t =
   t.diagnostic('Largest rotation ' + worst.toFixed(2) + '° per tick, ' + event)
   assert.equal(a.status, 'finish')
   assert.ok(worst < 10)
+})
+
+test('returning to the road preserves a tuck or planted slide through impact', () => {
+  const { pose, rig, bone } = poseRider()
+  const van = passes.at(-1)
+  for (const side of [-1, 0, 1]) {
+    const a = { ...run(), s: van.start - .75, x: van.x, tuck: side ? 0 : 1,
+      slide: side ? 1 : 0, slideSide: side }
+    const input = { tuck: !side, slide: !!side }
+    step(a, input)
+    assert.equal(a.penalty, 0)
+    pose(a)
+    const before = rig.skeleton.bones.map(b => b.getWorldQuaternion(new Quaternion()))
+    step(a, input)
+    assert.equal(a.hit, 'van')
+    pose(a)
+    rig.skeleton.bones.forEach((b, i) => {
+      const degrees = before[i].angleTo(b.getWorldQuaternion(new Quaternion())) * 180 / Math.PI
+      assert.ok(degrees < 10, b.name + ' jumped ' + degrees + '°')
+    })
+    if (side) {
+      const puck = point(bone('hand' + side), ...PUCK)
+      assert.ok(Math.abs(surface(puck, a.s).y - puck.y) < .0001)
+    }
+  }
 })
 
 test('the skinned shoe soles, wheels and pucks make contact at the mesh surface', t => {

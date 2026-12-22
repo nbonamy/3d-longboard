@@ -4,7 +4,7 @@ import { clamp, smooth } from './road.js'
 // The work crews close alternating lanes. The coupe travels uphill.
 const van = (s, x, paint) => ({ kind: 'van', start: s - 2.26, end: s + 2.26, x, half: .96, paint })
 const works = (s, side) => ({ kind: 'works', start: s, end: s + 15, side, inset: .42 })
-export const coupe = { kind: 'car', start: 892.8, end: 897.2, x: -2.35, half: .935, speed: 13.6 }
+export const coupe = { kind: 'car', start: 892.8, end: 897.2, x: -2.35, half: .935, speed: 13.6, stop: 620 }
 export const carStart = (coupe.start + coupe.end) / 2
 export const offset = (a, p) => p === coupe ? a.carS - carStart : 0
 export const passes = [
@@ -45,10 +45,7 @@ export function checkPass(a) {
     const along = Math.max(start - a.s, a.s - end, 0)
     a.rush = clamp(1 - Math.hypot(along * .64, Math.max(0, gap)) / 3.8)
     if (along === 0) {
-      if (gap <= 0) {
-        a.hit = p.kind
-        a.status = 'out'
-      }
+      if (gap <= 0) return p.kind
       a.closest = Math.min(a.closest, gap)
     } else if (a.s > end) {
       if (a.closest < .65) a.nearMiss = { time: a.time, gap: a.closest }
