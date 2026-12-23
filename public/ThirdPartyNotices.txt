@@ -1,5 +1,5 @@
 Sundive uses the shared @nbonamy/3d engine at revision
-14e14fc10b7ba93fee6ff4031df88bb6f9faf3b6.
+61b9c425d6eecedae8ccd672ae1f73f60ad6ef2c.
 
 Three.js 0.187.0
 

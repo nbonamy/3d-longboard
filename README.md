@@ -21,6 +21,7 @@ Open [the local game](http://127.0.0.1:5197/). Enter starts a ride. Touchscreens
 | Pause or resume | Esc or P |
 | Restart | R |
 | Sound or full screen | M or F |
+| Toggle FPS counter | Backquote |
 
 You launch at 86 km/h. Tap to trim your line or hold to carve. When you let go, the board keeps its heading. Steer back to straighten up. Tuck on clear stretches. Gold arrows show which way the road bends and how tight the turn is.
 
@@ -52,4 +53,4 @@ Run `npm run multiplayer:test` to race two independent Chromium players in real 
 
 ## Credits
 
-Cape Alora, the athlete, rig, clothing, board, vehicles, vegetation, textures, lettering, interface and synthesized audio are original to this game. The reference footage informed the light, pacing and stance only. All models and scenery are generated locally with the shared [3D engine](https://github.com/nbonamy/3d/tree/14e14fc10b7ba93fee6ff4031df88bb6f9faf3b6). Three.js, Inter and Barlow Condensed ship with the game. See [third-party notices](public/ThirdPartyNotices.txt).
+Cape Alora, the athlete, rig, clothing, board, vehicles, vegetation, textures, lettering, interface and synthesized audio are original to this game. The reference footage informed the light, pacing and stance only. All models and scenery are generated locally with the shared [3D engine](https://github.com/nbonamy/3d/tree/61b9c425d6eecedae8ccd672ae1f73f60ad6ef2c). Three.js, Inter and Barlow Condensed ship with the game. See [third-party notices](public/ThirdPartyNotices.txt).
