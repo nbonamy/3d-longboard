@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { line } from './line.js'
 import { controller } from './controller.js'
+import { stubAnalytics, checkAnalytics } from './analytics.js'
 import { time } from '../src/hud.js'
 import { totalTime } from '../src/run.js'
 import { result } from '../src/race.js'
@@ -24,6 +25,7 @@ const snap = (page, name) => page.screenshot({ path: dir + '/' + name + '.jpg', 
 async function open(touch) {
   const page = await browser.newPage({ hasTouch: touch, isMobile: touch,
     viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 } })
+  await stubAnalytics(page)
   page.setDefaultTimeout(10000)
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -86,6 +88,7 @@ async function race(host, guest) {
   assert.equal(await host.innerText('#rival'), 'MAX')
   assert.equal(await guest.innerText('#rival'), 'ACE')
   await Promise.all([snap(host, 'grid'), snap(guest, 'phone-grid')])
+  for (const p of [host, guest]) await checkAnalytics(p)
   await host.waitForFunction(() => document.getElementById('progress').value > 6)
   await guest.tap('#pause')
   await host.waitForSelector('#race')
@@ -93,6 +96,7 @@ async function race(host, guest) {
   const frozen = data.state.tick
   await wait(250)
   assert.equal(data.state.tick, frozen)
+  for (const p of [host, guest]) await checkAnalytics(p, 'race', 'pause')
   assert.equal(await guest.isVisible('#race'), false)
   await host.click('#race')
 
@@ -129,6 +133,7 @@ async function race(host, guest) {
     ])
     if (a.status === 'finish' && !watching && await host.isVisible('body[data-watching]')) {
       watching = true
+      await checkAnalytics(host, 'race', 'pause', 'resume', 'finish')
       await snap(host, 'watching')
     }
     if (a.s >= next) {
@@ -158,16 +163,20 @@ async function race(host, guest) {
   assert.equal(await guest.innerText('#mine small'), '+' + b.penalty + ' s')
   assert.equal(await host.textContent('#race span'), 'Rematch')
   await Promise.all([snap(host, 'finish'), snap(guest, 'phone-finish')])
+  const first = ['race', 'pause', 'resume', 'finish']
+  for (const p of [host, guest]) await checkAnalytics(p, ...first)
   console.log({ seconds: [totalTime(a), totalTime(b)], penalties: [a.penalty, b.penalty], slides: [a.longest, b.longest], packets, bytes, watching, drafting, relay })
 
   await host.click('#race')
   await guest.waitForSelector('body[data-state=race]')
+  for (const p of [host, guest]) await checkAnalytics(p, ...first)
   assert.equal(data.round, 2)
   assert.ok(data.state.host.x > 0 && data.state.guest.x < 0)
   assert.equal(data.state.guest.time, 0)
   assert.equal(data.state.guest.penalty, 0)
   for (const page of [guest, host]) {
-    await host.waitForFunction(() => document.getElementById('progress').value > 5)
+    const from = data.state.host.s
+    await host.waitForFunction(s => document.getElementById('progress').value > s + 8, from)
     const before = connections
     await page.evaluate(() => window.disconnect())
     await guest.waitForSelector('body[data-state=room]')
@@ -183,6 +192,7 @@ async function race(host, guest) {
   await guest.waitForFunction(() => document.getElementById('room-title').textContent === 'Room closed')
   await guest.tap('#leave')
   for (const p of [host, guest]) {
+    await checkAnalytics(p, ...first, 'race', 'pause', 'resume', 'pause', 'quit')
     assert.equal(await p.getAttribute('body', 'data-state'), 'menu')
     assert.equal(await p.textContent('#personal'), '')
     await p.click('#start')

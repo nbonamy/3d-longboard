@@ -13,6 +13,7 @@ import { wheelDust } from './dust.js'
 import { multiplayer } from './multiplayer.js'
 import { rivalView } from './rival.js'
 import { HZ } from './race.js'
+import { track } from './analytics.js'
 
 const el = id => document.getElementById(id)
 const body = document.body
@@ -56,6 +57,9 @@ async function boot() {
   })
 
   function switchTo(next, resetView = next === 'menu') {
+    if (next === 'paused') track('pause')
+    if (next === 'finish') track('finish')
+    if (next === 'menu' && mode === 'paused') track('quit')
     mode = next
     input.clear()
     if (next === 'riding' || next === 'race') audio.enable()
@@ -74,12 +78,15 @@ async function boot() {
   }
 
   function start() {
+    if (mode === 'riding' || mode === 'paused') track('quit')
+    track('start')
     state = run()
     switchTo('riding', true)
   }
   function resume() {
-    if (mode === 'paused') switchTo('riding')
-    else start()
+    if (mode !== 'paused') return start()
+    track('resume')
+    switchTo('riding')
   }
 
   function resize() {

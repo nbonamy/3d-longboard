@@ -20,14 +20,86 @@ function pair() {
     assert.equal(id, a.id)
     a.emit('message', { from: b.id, data })
   }
-  const guest = new Match(b, () => {})
-  const host = new Match(a, () => {})
+  const rides = { guest: [], host: [] }
+  const guest = new Match(b, () => {}, event => rides.guest.push(event))
+  const host = new Match(a, () => {}, event => rides.host.push(event))
   function tick(ms = 100) {
     time += ms
     for (const match of [host, guest]) match.frame(match.race ? line(match.race.me, !match.host) : {})
   }
-  return { host, guest, tick, a, b }
+  return { host, guest, tick, a, b, rides }
 }
+
+test('cancelling a countdown never starts a ride, even after pause and resume', () => {
+  const { host, guest, tick, a, b, rides } = pair()
+  host.start()
+  tick(2500)
+  guest.pause()
+  host.resume()
+  tick(3000)
+  a.players.pop()
+  a.emit('players')
+  b.emit('close', 'left')
+  assert.deepEqual(rides, { host: [], guest: [] })
+})
+
+test('a disconnect before the first acknowledgement resumes the same ride on both screens', () => {
+  const { host, tick, a, b, rides } = pair()
+  host.start()
+  tick(3020)
+  assert.equal(host.race.ack, 0)
+  a.players[1].connected = false
+  a.emit('players')
+  b.emit('reconnecting')
+  a.players[1].connected = true
+  a.emit('players')
+  b.emit('reconnected')
+  host.resume()
+  tick(2700)
+  for (const events of Object.values(rides)) assert.deepEqual(events, ['start', 'pause'])
+  tick(400)
+  a.players.pop()
+  a.emit('players')
+  b.emit('close', 'left')
+  for (const events of Object.values(rides)) assert.deepEqual(events, ['start', 'pause', 'resume', 'quit'])
+})
+
+test('a returning host can appear in the roster before its pause reaches the guest', () => {
+  const { host, tick, a, b, rides } = pair()
+  host.start()
+  tick(3100)
+  tick()
+  a.connected = b.players[0].connected = false
+  a.emit('reconnecting')
+  b.emit('players')
+  a.connected = b.players[0].connected = true
+  b.emit('players')
+  tick()
+  a.emit('reconnected')
+  host.resume()
+  tick(2900)
+  assert.deepEqual(rides.guest, ['start', 'pause'])
+  tick(200)
+  assert.deepEqual(rides.guest, ['start', 'pause', 'resume'])
+})
+
+test('the first finisher stops at the confirmed line, before spectating and the rematch', () => {
+  const { host, guest, tick, rides } = pair()
+  host.start()
+  for (let i = 0; i < 900 && host.race.confirmed.status !== 'finish'; i++) tick()
+  assert.equal(host.phase, 'racing')
+  assert.deepEqual(rides.host, ['start', 'finish'])
+  assert.deepEqual(rides.guest, ['start'])
+  guest.pause()
+  host.resume()
+  for (let i = 0; i < 160 && host.phase !== 'finished'; i++) tick()
+  assert.equal(host.phase, 'finished')
+  assert.deepEqual(rides.host, ['start', 'finish'])
+  assert.deepEqual(rides.guest, ['start', 'pause', 'resume', 'finish'])
+  host.start()
+  tick(3100)
+  for (const events of Object.values(rides)) assert.deepEqual(events.slice(-2), ['finish', 'start'])
+})
 
 test('only the host starts a synchronized run. Either player can pause it', () => {
   const { host, guest, tick, a } = pair()

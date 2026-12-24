@@ -3,6 +3,7 @@ import { Match, connect } from './match.js'
 import { HZ, result } from './race.js'
 import { time } from './hud.js'
 import { totalTime } from './run.js'
+import { track } from './analytics.js'
 
 const el = id => document.getElementById(id)
 const text = (node, value) => {
@@ -128,7 +129,7 @@ export function multiplayer({ switchTo, audio }) {
     try {
       const room = await connect(value, name)
       if (attempt !== request) return room.leave()
-      match = new Match(room, refresh)
+      match = new Match(room, refresh, action => track(action, true))
       refresh()
     } catch (error) {
       if (attempt !== request) return

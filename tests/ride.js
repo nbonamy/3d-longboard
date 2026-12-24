@@ -8,6 +8,7 @@ import { run, step, STEP, totalTime } from '../src/run.js'
 import { time } from '../src/hud.js'
 import { line } from './line.js'
 import { controller } from './controller.js'
+import { stubAnalytics, checkAnalytics, checkAnalyticsFailures } from './analytics.js'
 
 const url = new URL(process.env.GAME_URL || 'http://127.0.0.1:4197/')
 const dir = '.check/screens'
@@ -100,6 +101,8 @@ function measure(frame, state, maxima) {
 
 async function ride(label, width, height, touch) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
+  const module = Promise.withResolvers()
+  await stubAnalytics(page, module.promise)
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
   page.on('request', req => { if (new URL(req.url()).origin !== url.origin) errors.push(req.url()) })
@@ -118,6 +121,10 @@ async function ride(label, width, height, touch) {
   if (touch) await click('start')
   else await page.keyboard.press('Enter')
   assert.equal((await tick()).mode, 'riding')
+  // Loading the analytics module cannot hold the menu or the first ride.
+  module.resolve()
+  await page.waitForFunction(() => window.rideLog, null, { polling: 20, timeout: 3000 })
+  await checkAnalytics(page, 'solo')
   const drive = await controller(page, touch)
   const a = run(), maxima = { contacts: 0 }
   const captures = new Set(), plantedTurns = new Set()
@@ -192,6 +199,7 @@ async function ride(label, width, height, touch) {
   assert.ok(maxima.contacts > 10)
   await tick()
   await snap('finish')
+  await checkAnalytics(page, 'solo', 'finish')
   assert.equal(await page.textContent('#event'), 'New personal best')
   assert.equal(await page.textContent('#peak'), String(Math.round(a.peak * 3.6)))
   assert.equal(await page.textContent('#longest'), a.longest.toFixed(1))
@@ -265,6 +273,11 @@ async function ride(label, width, height, touch) {
   await click('pause')
   await click('menu')
   assert.equal((await tick()).mode, 'menu')
+  const attempts = ['solo', 'finish', 'solo', 'pause', 'resume']
+  if (touch) attempts.push('pause')
+  attempts.push('quit', 'solo')
+  if (!touch) attempts.push('finish', 'solo')
+  await checkAnalytics(page, ...attempts, 'pause', 'quit')
   await page.reload()
   await page.waitForSelector('body[data-state=menu]')
   assert.match(await page.textContent('#personal'), /^Best/)
@@ -276,6 +289,7 @@ async function ride(label, width, height, touch) {
 try {
   await ride('desktop', 1440, 900, false)
   await ride('phone', 390, 844, true)
+  await checkAnalyticsFailures(browser, url)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

@@ -9,9 +9,9 @@ import { pathToFileURL } from 'node:url'
 export function localRooms() {
   const sibling = resolve('../3d-games-server')
   const client = resolve(sibling, 'public/3d-games/api/multiplayer.js')
-  const target = process.env.GAMES_API
-  if (target || !isBuiltin('node:sqlite') || !existsSync(client) || !existsSync(resolve(sibling, 'node_modules/ws'))) {
-    return { server: { proxy: { '/api': { target: target || 'http://127.0.0.1:8787', ws: true } } } }
+  const target = process.env.GAMES_API || 'http://127.0.0.1:8787'
+  if (process.env.GAMES_API || !isBuiltin('node:sqlite') || !existsSync(client) || !existsSync(resolve(sibling, 'node_modules/ws'))) {
+    return { server: { proxy: { '/api': { target, ws: true } } } }
   }
 
   async function configure({ httpServer, middlewares }) {
@@ -34,5 +34,8 @@ export function localRooms() {
       res.end(source)
     })
   }
-  return { plugins: [{ name: 'sundive-rooms', configureServer: configure, configurePreviewServer: configure }] }
+  return {
+    server: { proxy: { '/api/analytics': target } },
+    plugins: [{ name: 'sundive-rooms', configureServer: configure, configurePreviewServer: configure }],
+  }
 }

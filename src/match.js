@@ -19,11 +19,16 @@ export class Match {
   epoch = 0
   phase = 'lobby'
   race = null
+  ride = null
 
-  constructor(room, changed) {
+  constructor(room, changed, onRide = () => {}) {
     this.room = room
     this.host = room.isHost
-    this.changed = changed
+    this.onRide = onRide
+    this.changed = () => {
+      this.updateRide()
+      changed()
+    }
     room.addEventListener('players', () => this.roster())
     room.addEventListener('reconnecting', () => this.roster())
     room.addEventListener('reconnected', () => {
@@ -37,7 +42,7 @@ export class Match {
       clearTimeout(this.retry)
       this.phase = 'closed'
       this.reason = detail
-      changed()
+      this.changed()
     })
     if (this.host) {
       room.addEventListener('message', ({ detail }) => this.message(detail))
@@ -52,6 +57,20 @@ export class Match {
   get connected() { return this.room.connected && !!this.peer?.connected }
   get countdown() {
     return this.phase === 'racing' ? Math.max(0, Math.ceil((this.at - this.room.now()) / 1000)) : 0
+  }
+
+  // The local finish is final even if the room stays in the race to
+  // follow the rival. Only a confirmed crossing counts.
+  updateRide() {
+    if (!this.ride) return
+    const finished = this.race?.confirmed.status === 'finish'
+    if (finished || !this.race || this.phase === 'closed') {
+      this.onRide(finished ? 'finish' : 'quit')
+      this.ride = null
+    } else if (this.ride === 'playing' && (this.phase === 'paused' || !this.connected)) {
+      this.onRide('pause')
+      this.ride = 'paused'
+    }
   }
 
   roster() {
@@ -121,7 +140,10 @@ export class Match {
   message({ from, data }) {
     if (this.phase !== 'racing' || !this.connected || from !== this.peer.id || data?.epoch !== this.epoch) return
     if (data.action === 'pause') this.pause()
-    if (data.action === 'input') this.race.accept(data)
+    if (data.action === 'input') {
+      this.race.accept(data)
+      this.updateRide()
+    }
   }
 
   publish(critical = true) {
@@ -148,7 +170,7 @@ export class Match {
       this.at = d.at
       this.base = d.base
     }
-    if (this.epoch === d.epoch && this.phase === d.phase) return
+    if (this.epoch === d.epoch && this.phase === d.phase) return this.updateRide()
     this.epoch = d.epoch
     this.phase = d.phase
     this.round = d.round
@@ -160,7 +182,14 @@ export class Match {
     if (this.phase !== 'racing' || !this.connected || this.countdown) return
     const target = this.base + Math.floor((this.room.now() - this.at) * HZ / 1000)
     if (this.host && target - this.race.ack > 2 * HZ) return this.pause()
+    // A reconnect can restore the roster before the paused snapshot.
+    // Wait for the first step after Go, including on a resumed countdown.
+    const waiting = this.race.tick === this.base
     this.race.drive(target, input)
+    if (waiting && this.race.tick > this.base && this.race.confirmed.status === 'riding') {
+      this.onRide(this.ride ? 'resume' : 'start')
+      this.ride = 'playing'
+    }
     if (this.host && this.race.done) {
       this.race.freeze()
       return this.transition('finished')
