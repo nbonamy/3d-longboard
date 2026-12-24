@@ -1,4 +1,4 @@
-import { IcosahedronGeometry, Vector3 } from 'three'
+import { Euler, IcosahedronGeometry, Matrix4, Vector3 } from 'three'
 import { road, START, END, LENGTH, SEA, bends } from './road.js'
 import { cream, orange, ink, emblem, paint } from './art.js'
 
@@ -50,19 +50,54 @@ function sailboat(b, x, z, yaw, size, color) {
   })
 }
 
-const islets = [
-  [-201, -428, 45], [-281, -803, 43], [-333, -853, 16], [-265, -1190, 29],
-  [76, -1860, 58],
+export const islets = [
+  [-328, -711, 53, 56], [-423, -754, 24, 35], [-614, -992, 26, 54],
+  [-544, -1130, 17, 15], [-372, -1303, 21, 33], [-403, -1334, 7, 17],
+  [-418, -1322, 11, 9], [-525, -1514, 31, 48], [-548, -1566, 18, 19],
 ]
 
+// Small groups soaring in the updraught off the seaward cliffs. Keep them
+// in world space so they pass out of view naturally as the rider drops.
+const gulls = [
+  // Orbit centre, radius, initial bearing
+  [-88, -3, -120, 23, 3.8], [-89, -5, -127, 21, 3.4],
+  [-174, -103, -644, 26, 2.4], [-178, -100, -649, 24, 2.7],
+  [-211, -199, -958, 26, 0],
+  [-222, -269, -1314, 24, 2], [-220, -267, -1318, 24, 1.52],
+]
+
+const glide = new Matrix4(), tilt = new Euler()
+export function soar(scene, time) {
+  for (const bird of gulls) {
+    const [x, y, z, radius, phase] = bird
+    const speed = 9, angle = phase + time * speed / radius
+    const bank = Math.atan(speed ** 2 / (9.81 * radius))
+    tilt.set(.08 * Math.cos(angle * 2), pi - angle, -bank, 'YXZ')
+    glide.makeRotationFromEuler(tilt).setPosition(x + radius * Math.cos(angle),
+      y + Math.sin(angle * 2), z + radius * Math.sin(angle))
+    scene.model.updateTransform(bird, glide)
+  }
+}
+
 export function headlands(b, crest) {
+  for (const bird of gulls) b.movable(bird, () => {
+    b.oval(0, 0, -.05, .065, .069, .276, chalk, null, 8)
+    for (const side of [-1, 1]) {
+      b.patch(8, 2, (u, v) => [
+        side * .75 * u, .144 * Math.sin(pi * u) - .07 * u - .044 * v,
+        .18 * u * u - .12 + v * (.25 - .15 * u),
+      ], chalk)
+      b.patch(1, 1, (u, v) => [side * (.75 + .16 * u), -.07 - .09 * u - .044 * v,
+        .06 + .17 * u + .10 * v * (1 - u)], iron)
+    }
+  })
   for (let s = START; s < END; s += 2.4 + b.random() * 5.8) {
     const r = road(s), h = crest(s)
     const size = .64 + 2.59 * b.random()
     const stone = b.random() < .72 ? ochre : shale
-    crag(b, r.at(7.43 + size, .06), size, .4 + size * .72, size * 1.16, stone)
+    crag(b, r.at(7.43 + size, .06), size, .4 + size * .72, size * 1.16, stone, size > 1.3 ? 1 : 0)
     if (h > 5 && b.random() > .31)
-      crag(b, r.at(11.57 + 2 * b.random(), h * .368), 3.65, h * (.34 + b.random() * .28), 4, stone, 1)
+      crag(b, r.at(11.57 + 2 * b.random(), h * .368), 3.65, h * (.34 + b.random() * .28), 4, stone, 2)
     if (b.random() > .38)
       crag(b, r.at(-8.99, -.79), 1.82, 1.03 + b.random() * .69, 2.5, shale)
     for (let i = 0; i < 2; i++) {
@@ -74,11 +109,11 @@ export function headlands(b, crest) {
   sailboat(b, -342, -1373, -.37, 1.21, red)
   sailboat(b, -424, -1500, .29, .96, chalk)
   sailboat(b, -245, -1504, -.28, .81, red)
-  for (const [x, z, size] of islets) {
+  for (const [x, z, size, height] of islets) {
     for (let k = 0; k < 8; k++) {
       const t = size * (1 - k * .093)
-      const p = new Vector3(x + Math.sin(k) * size * .78, SEA - .9, z + Math.cos(k) * size * 1.24)
-      crag(b, p, t * 1.32, t * (.45 + b.random()), t, shale, 1)
+      const p = new Vector3(x + Math.sin(k) * size, SEA - .9, z + Math.cos(k) * size * 1.24)
+      crag(b, p, t * 1.12, height * (1 - k * .12) ** 2, t, shale, 2)
     }
   }
 }
@@ -255,7 +290,8 @@ export function finish(b) {
       b.cyl(i * 5.78, 3.2, 0, .153, 6.75, iron)
       b.cyl(i * 5.78, 1.35, 0, .269, 2.85, red)
     }
-    b.patch(20, 1, (u, v) => [(u - .5) * 11.56, 4.68 + v * 1.93 - .295 * Math.sin(u * pi), 0],
+    for (const side of [-1, 1]) b.patch(20, 1, (u, v) => [
+      side * (u - .5) * 11.56, 4.68 + v * 1.93 - .295 * Math.sin(u * pi), .018 * side],
       [1.32, 1.32, 1.32, 20])
   })
 }

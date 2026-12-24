@@ -169,6 +169,10 @@ async function race(host, guest) {
 
   await host.click('#race')
   await guest.waitForSelector('body[data-state=race]')
+  // The screen changes before the first frame clears the previous
+  // finish distance. Wait for the new grid before testing progress.
+  await Promise.all([host, guest].map(p =>
+    p.waitForFunction(() => document.getElementById('progress').value === 0)))
   for (const p of [host, guest]) await checkAnalytics(p, ...first)
   assert.equal(data.round, 2)
   assert.ok(data.state.host.x > 0 && data.state.guest.x < 0)

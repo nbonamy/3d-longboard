@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { paint, seed } from './art.js'
 import { START, END, road, smooth } from './road.js'
+import { noise } from './highlands.js'
 
 // A small, deterministic cutout atlas. Dense silhouettes give the moving
 // shadow pass all the way down to individual blades of grass and pine tufts.
@@ -36,20 +37,20 @@ export function brushAtlas() {
       fn()
       ctx.restore()
     }
-    const leaves = ['#142321', '#263726', '#32432b', '#4b552c', '#646536', '#848045', '#b69b4c']
+    const leaves = ['#181d19', '#252e1d', '#393e21', '#53572a', '#717239', '#a0984c', '#cfb969']
     function crown(x, y, rx, ry, light, density = 1) {
-      for (let k = 0; k < 60 * density; k++) {
-        const a = rand() * tau, d = Math.sqrt(rand()), r = .14 + .16 * rand()
+      for (let k = 0; k < 74 * density; k++) {
+        const a = rand() * tau, d = Math.sqrt(rand()), r = .055 + .17 * rand()
         const u = Math.cos(a) * d, v = Math.sin(a) * d
         const cx = x + rx * u, cy = y + ry * v
-        const index = Math.max(0, Math.min(5, Math.floor(1.7 + light - v * 1.65 + 2.4 * (rand() - .5))))
+        const index = Math.max(0, Math.min(5, Math.floor(1.53 + light - v * 1.4 - u * .59 + 3.2 * (rand() - .5))))
         const width = r * rx, height = r * ry
         leaf(cx, cy, width, height, leaves[index])
-        for (let j = 0; j < 19; j++) {
+        for (let j = 0; j < 25; j++) {
           const t = rand() * tau, d = Math.sqrt(rand())
-          leaf(cx + width * Math.cos(t) * d * 1.8, cy + height * Math.sin(t) * d * 1.7,
-            width * (.16 + .34 * rand()), height * (.14 + .33 * rand()),
-            leaves[index + +(rand() < .32)], rand() - .5)
+          leaf(cx + width * Math.cos(t) * d * 2.1, cy + height * Math.sin(t) * d * 2.1,
+            1 + width * (.1 + .33 * rand()), .7 + height * (.09 + .24 * rand()),
+            leaves[index + +(rand() < .27)], rand() * 2 - 1)
         }
       }
     }
@@ -89,10 +90,25 @@ export function brushAtlas() {
       }
     })
     cell(2, () => {
-      for (let i = 0; i < 38; i++) {
-        const a = i * 2.393, r = Math.sqrt(i / 38)
-        crown(255 + Math.cos(a) * r * 193, 224 + Math.sin(a) * r * 161, 67 + rand() * 35, 83, .67)
+      // Join clusters to a few tapered forks. Stacking a separate limb
+      // from the root to every cluster fills in all the gaps below it.
+      const forks = [[146, 349], [213, 302], [287, 274], [356, 329]]
+      limb(256, 511, 251, 467, 17, '#332920')
+      for (const [x, y] of forks) {
+        const base = 249 + .31 * (x - 256)
+        const joint = 386 + .39 * (y - 300)
+        limb(251, 469, base, joint, 10, '#30271f')
+        limb(base, joint, x, y, 7, '#463420')
       }
+      const tops = []
+      for (let i = 0; i < 23; i++) {
+        const a = i * 2.393, r = Math.sqrt(i / 23)
+        const x = 255 + Math.cos(a) * r * 181, y = 201 + Math.sin(a) * r * 150
+        const [fx, fy] = forks[Math.floor((x - 64) / 96)]
+        limb(fx, fy, x, y, 4, '#463420')
+        tops.push([x, y, 54 + rand() * 41, 47 + rand() * 39, .87 - y / 350])
+      }
+      for (const top of tops) crown(...top)
     })
     cell(3, () => {
       for (let j = 0; j < 18; j++) {
@@ -103,20 +119,21 @@ export function brushAtlas() {
       crown(269, 387, 153, 71, -.63)
     })
     for (let index = 4; index <= 5; index++) cell(index, () => {
-      const straw = index === 4 ? ['#9c652b', '#cf9137', '#d2a954', '#fee3a0', '#e7bf6a']
-        : ['#626328', '#848438', '#777133', '#939657', '#555126']
-      for (let i = 0; i < 620; i++) {
+      const straw = index === 4 ? ['#845623', '#ad8036', '#d1ac69', '#e8d2a1', '#c99f5f']
+        : ['#565423', '#a79752', '#7a7736', '#afa45b', '#60542a']
+      for (let i = 0; i < 440; i++) {
         const x = 90 + rand() * 318, y = 505
-        const xx = x + (x - 239) * .34 + rand() * 94 - 36
-        const yy = y - (45 + rand() * 340) * (1 - Math.abs(x - 243) / 363)
+        const xx = x + (x - 239) * .27 + rand() * 128 - 39
+        const yy = y - (85 + rand() ** 2 * 358) * (1 - Math.abs(x - 243) / 590)
         const col = pick(straw)
         ctx.beginPath()
         ctx.moveTo(x, y)
-        ctx.quadraticCurveTo(x + 4, y - 164 * rand(), xx, yy)
-        ctx.quadraticCurveTo(x - 8, y - 38, x - 5, y)
+        const bend = x + rand() * 36 - 10
+        ctx.quadraticCurveTo(bend, y - 94, xx, yy)
+        ctx.quadraticCurveTo(bend - 3.1, y - 90, x - 4.5, y)
         ctx.fillStyle = col
         ctx.fill()
-        if (rand() < .11) leaf(xx, yy, 3.2, 28, pick(straw), (xx - x) * .005)
+        if (rand() < .16) leaf(xx, yy, 1.9, 21, pick(straw), (xx - bend) * .004)
       }
     })
     cell(6, () => {
@@ -146,46 +163,65 @@ export function brushAtlas() {
 // tilt, colour (in the atlas) and the position of the roots.
 export function plantCoast(b, crest, stations) {
   const pos = [], uv = [], idx = []
-  let rand = b.random
-  function plant(p, kind, height, width, count = 2) {
+  const rand = seed(556)
+  function plant(p, kind, height, width, count = 2, up) {
     const u = kind % 4 / 4, v = 1 - (Math.floor(kind / 4) + 1) / 2
     const base = rand() * Math.PI
     for (let i = 0; i < count; i++) {
       const a = base + Math.PI * i / count
       const x = Math.cos(a) * width * .5, z = Math.sin(a) * width * .5
       const n = pos.length / 3, h = p.y + height * (1 - rand() * .059)
-      pos.push(p.x-x,p.y,p.z-z, p.x+x,p.y,p.z+z, p.x-x,h,p.z-z, p.x+x,h,p.z+z)
+      const y = up ? -(up.x * x + up.z * z) / up.y : 0
+      const wind = height * (rand() - .28) * .17
+      pos.push(p.x-x,p.y-y,p.z-z, p.x+x,p.y+y,p.z+z,
+        p.x-x+wind,h-y,p.z-z, p.x+x+wind,h+y,p.z+z)
       uv.push(u+.002,v+.004, u+.248,v+.004, u+.002,v+.496, u+.248,v+.496)
       idx.push(n,n+1,n+2,n+2,n+1,n+3)
     }
   }
 
   function tree(p, h) {
-    const bark = [.089, .054, .03, 8]
-    const axis = rand() * 6.28, radius = .019 * h
-    const fork = p.clone().add(new Vector3(h * .041, h * .41, 0))
-    b.rod(p.toArray(), fork.toArray(), radius * 1.21, bark, radius, 6)
-    for (let i = 0; i < 4; i++) {
+    const bark = [.072, .043, .025, 8]
+    const axis = rand() * 6.28, radius = (.017 + .011 * rand()) * h
+    const trunk = p.clone().add(new Vector3(h * (rand() - .42) * .14, h * (.19 + .2 * rand()), 0))
+    const root = p.clone().lerp(trunk, .59)
+    root.x += .048 * Math.sin(axis) * h
+    root.z += .029 * Math.cos(axis) * h
+    b.rod(p.toArray(), root.toArray(), radius * 1.38, bark, radius, 7)
+    b.rod(root.toArray(), trunk.toArray(), radius, bark, radius * .78, 7)
+    const breadth = .19 + .26 * rand()
+    for (let i = 0; i < 6; i++) {
       const a = axis + i * 2.4
-      const d = h * (.16 + .089 * rand()) * (1 - .24 * i)
-      const tip = fork.clone().add(new Vector3(d * Math.cos(a), (.16 + .074 * i) * h, d * Math.sin(a)))
-      b.rod(fork.toArray(), tip.toArray(), radius * .62, bark, radius * .21, 5)
-      tip.y -= h * .132
-      plant(tip, 2, h * (.39 + .23 * rand()), h * (.56 + .4 * rand()))
+      const d = h * breadth * (1 - .152 * i)
+      const base = root.clone().lerp(trunk, .22 + i * .156)
+      const tip = trunk.clone().add(new Vector3(d * Math.cos(a), (.16 + .062 * i) * h, d * Math.sin(a)))
+      const fork = base.clone().lerp(tip, .54)
+      fork.y += h * (rand() - .45) * .16
+      fork.x += h * .043 * Math.sin(a)
+      b.rod(base.toArray(), fork.toArray(), radius * .59, bark, radius * .34, 5)
+      b.rod(fork.toArray(), tip.toArray(), radius * .34, bark, radius * .21, 5)
+      tip.y -= h * .009
+      plant(tip, 2, h * (.32 + .28 * rand()), h * (.48 + .39 * rand()))
     }
   }
 
-  for (let s = START; s < END; s += .55 + rand() * .34) {
+  // A ragged, continuous grass verge. Sparse patches near the paint open
+  // onto denser banks of seed heads and groups of larger shrubs.
+  for (let s = START; s < END; s += .23 + rand() * .17) {
     const r = road(s)
     for (const sign of [-1, 1]) {
-      const bright = Math.cos(.036 * s) + Math.sin(s * .064) > -.58
-      const x = 5.34 + rand() * 1.85
-      const size = .19 + .56 * rand() ** 2
-      plant(r.at(x * sign, -.11 + .089 * (x - 5.3)), bright ? 4 : 5, size, .65 + size * 2.1, 2)
-      if (rand() < .29)
-        plant(r.at((7 + rand()) * sign, -.17), rand() < .42 ? 6 : 3, .46 + .99 * rand(), .92 + 1.65 * rand())
-      if (rand() < .135)
-        plant(r.at((5.72 + rand() * 1.68) * sign, -.045), 7, .31 + .42 * rand(), .67 + .45 * rand())
+      const mass = noise(s / 14, sign * 2)
+      const x = 5.23 + rand() * 1.86
+      const size = .31 + (.34 + .66 * mass) * rand()
+      const kind = mass + rand() * .65 > .52 ? 4 : 5
+      plant(r.at(x * sign, -.094 + .09 * (x - 5.3)), kind, size, .61 + size * 1.36, 2, r.up)
+      if (rand() < .73)
+        plant(r.at((4.83 + .77 * rand()) * sign, -.076), kind, .19 + .39 * mass, .73 + .33 * rand(), 2, r.up)
+      if (rand() < .36)
+        plant(r.at((6.77 + rand()) * sign, -.2), rand() < .13 ? 6 : 3,
+          .71 + 1.73 * rand() * mass, 1.37 + 2.29 * rand() * mass, 2, r.up)
+      if (rand() < .042)
+        plant(r.at((5.72 + rand() * 1.38) * sign, -.043), 7, .4 + .67 * rand(), .67 + .58 * rand())
     }
   }
   for (let s = START; s < END; s += 4.6 + rand() * 8) {
@@ -195,8 +231,8 @@ export function plantCoast(b, crest, stations) {
       const h = 4.5 + rand() * 6.4
       tree(r.at(-8.3 - rand() * 1.6, -1.88), h)
     }
-    if (rand() > .36) {
-      const h = 4.4 + rand() * 8.7, kind = rand() < .47 ? 1 : 0
+    if (rand() < .19 + .74 * grove) {
+      const h = 4.4 + rand() * 7.7, kind = rand() < .19 ? 1 : 0
       const p = r.at(6.76 + .47 * rand(), -.33)
       if (kind) plant(p, kind, h, .34 * h)
       else tree(p, h)
@@ -209,7 +245,6 @@ export function plantCoast(b, crest, stations) {
   }
   // Follow the actual hillside cross sections so the high groves stay
   // rooted as the cliff drops away behind each bend.
-  rand = seed(556)
   for (const row of stations) {
     const density = .61 + .43 * Math.cos(.04 * row[16].z)
     for (let j = 14; j <= 17; j++) {

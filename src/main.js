@@ -1,8 +1,9 @@
 import './style.css'
 import { createEngine } from '@nbonamy/3d'
-import { chaseCamera, contacts, cover } from './camera.js'
+import { chaseCamera, contacts, cover, finishCamera, opening, runout, RUNOUT_SECONDS, wheelContacts } from './camera.js'
 import { poseRider } from './pose.js'
 import { traffic } from './obstacles.js'
+import { soar } from './landmarks.js'
 import { world } from './world.js'
 import { run, step, STEP } from './run.js'
 import { clamp, smooth } from './road.js'
@@ -28,7 +29,7 @@ async function boot() {
   const scene = await engine.load(world(rider, opponent))
   const rival = rivalView(scene, opponent)
   const follow = chaseCamera()
-  const hero = { ...run(), s: 587, x: .45, lean: -.68, angle: -.08, slide: 1, slideSide: -1, slip: -.83 }
+  const hero = run()
   let station
   let state = run(), mode = 'menu', last = null, debt = 0, cut = true, idle = 0
   let watching = false, previous, lastPenalty
@@ -56,7 +57,7 @@ async function boot() {
     el('fullscreen').setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen')
   })
 
-  function switchTo(next, resetView = next === 'menu') {
+  function switchTo(next, resetView = next === 'menu' || next === 'finish') {
     if (next === 'paused') track('pause')
     if (next === 'finish') track('finish')
     if (next === 'menu' && mode === 'paused') track('quit')
@@ -67,6 +68,7 @@ async function boot() {
     last = null
     if (resetView) {
       debt = 0
+      idle = 0
       cut = true
       watching = false
       previous = null
@@ -103,8 +105,13 @@ async function boot() {
   }
 
   function render(dt) {
-    const menu = onCover(), race = mp.match?.race
-    const a = menu ? hero : race ? race.me : state
+    const menu = onCover(), finish = mode === 'finish', race = mp.match?.race
+    const cinematic = menu || finish
+    let a = race?.me ?? state
+    if (cinematic) {
+      if (!reduced) idle += dt
+      a = menu ? Object.assign(hero, opening(idle)) : runout(state, idle)
+    }
     const peer = race?.rival()
     const spectate = !!race && a.status === 'finish' && race.tick > (a.time + .75) * HZ && peer.status !== 'finish'
     const target = spectate ? peer : a
@@ -115,16 +122,18 @@ async function boot() {
     }
     lastPenalty = target.penalty
     watching = spectate
+    const followed = watching ? opponent : rider
     const board = rider.pose(a)
     const { base } = board
     contacts(scene, rider, board, a)
+    soar(scene, target.time)
     if (station !== target.carS) {
       station = target.carS
       traffic(scene, station)
     }
-    if (menu) {
-      idle += dt
-      cover(scene.camera, board, a, reduced ? 0 : idle)
+    if (cinematic) {
+      if (menu) cover(scene.camera, board, a, idle)
+      else finishCamera(scene.camera, board, a)
       scene.setSprites([])
     } else {
       const grid = race ? 1 - smooth((race.tick / HZ - .3) / 1.65) : 0
@@ -138,7 +147,7 @@ async function boot() {
         if (race) mp.hud(a, peer, watching)
         if (!race || (!mp.match.countdown && target.status === 'riding')) {
           audio.play(target, watching ? null : peer)
-          dust.emit(scene, watching ? opponent : rider, target, dt)
+          dust.emit(scene, followed, target, dt)
         } else {
           if (previous !== target.status) audio.stop(target.status)
           scene.setSprites([])
@@ -146,11 +155,22 @@ async function boot() {
         previous = target.status
       }
     }
+    wheelContacts(scene, followed, target)
     const center = watching ? scene.camera.position : base
     scene.setShadowCenter(center.x, center.y, center.z - 7)
-    scene.uniforms.motionBlur.value = reduced || menu || !dt ? 0 : clamp((.0035 + .008 * clamp((target.speed - 13) / 18)) / dt, .05, .72)
+    if (scene.mode === 'hdr') {
+      // The unbaked world has a single ambient sample. Move its shaft
+      // bounds along the descent and keep focus on the followed rider.
+      const u = scene.uniforms
+      u.gridLo.value.copy(scene.camera.position).addScalar(-20)
+      u.gridHi.value.copy(scene.camera.position).addScalar(20)
+      u.apertureScale.value = cinematic ? .54 : .185 + target.slide * .098
+      scene.focus.setFromMatrixPosition(followed.bone('pelvis').matrixWorld)
+    }
+    const shutter = .0035 + .008 * clamp((target.speed - 13) / 18)
+    scene.uniforms.motionBlur.value = reduced || cinematic || !dt ? 0 : clamp(shutter / dt, .05, .72)
     if (cut) scene.reset()
-    scene.render(menu ? idle : target.time)
+    scene.render(target.time)
     if (body.dataset.render !== scene.mode) body.dataset.render = scene.mode
     cut = false
   }
@@ -159,7 +179,10 @@ async function boot() {
     requestAnimationFrame(frame)
     if (document.hidden) return
     if (!cut && mode !== 'riding' && mode !== 'race') {
-      if (!onCover() || reduced || now - last < 1000 / 24) return
+      // Play the establishing shot once at 30 fps. Let the menu go idle
+      // when the camera settles, including while a lobby is open.
+      const duration = onCover() ? 75 : mode === 'finish' ? RUNOUT_SECONDS : 0
+      if (reduced || idle >= duration || now - last < 33) return
     }
     const dt = last == null ? 0 : clamp((now - last) * .001, 0, .1)
     last = now

@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three'
+import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three'
 
 export function seed(value) {
   return () => (value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -44,14 +44,14 @@ export function emblem(ctx, x, y, radius) {
   ctx.restore()
 }
 
-export function jersey(ctx, w, h, rival = false) {
-  const accent = rival ? '#24cbf6' : orange, trim = rival ? cream : gold
-  const base = rival ? '#13538d' : cream
+function jersey(ctx, w, h, rival) {
+  const accent = rival ? '#24cbf6' : '#dc4821', trim = rival ? cream : '#edac43'
+  const base = rival ? '#13538d' : '#f5ead1'
   ctx.fillStyle = base
   ctx.fillRect(0, 0, w, h)
   for (const [y, size, color] of [
-    [0, 80, accent], [80, 5, ink], [92, 3, trim], [428, 7, accent],
-    [442, 20, trim], [462, 19, accent], [481, 31, ink],
+    [0, 76, accent], [76, 5, ink], [88, 3, trim], [436, 5, accent],
+    [448, 17, trim], [465, 19, accent], [484, 28, ink],
   ]) {
     ctx.fillStyle = color
     ctx.fillRect(0, y, w, size)
@@ -60,19 +60,76 @@ export function jersey(ctx, w, h, rival = false) {
   ctx.fillRect(0, 0, 5, h)
   ctx.fillRect(w - 5, 0, 5, h)
   ctx.save()
-  ctx.translate(512, 223)
-  ctx.scale(1.11, 1)
-  emblem(ctx, 0, 0, 114)
+  ctx.translate(512, 214)
+  ctx.scale(1.06, 1)
+  emblem(ctx, 0, 0, 97)
   ctx.restore()
   emblem(ctx, 109, 188, 42)
   ctx.fillStyle = rival ? cream : ink
   ctx.textAlign = 'center'
-  ctx.font = 'italic 1000 63px "Barlow Condensed", sans-serif'
-  ctx.fillText('SUNDIVE', 512, 404, 263)
+  ctx.font = 'italic 900 46px "Barlow Condensed", sans-serif'
+  ctx.fillText('SUNDIVE', 512, 369, 206)
+  // Raglan panels, topstitching and the shadow under the collar.
+  for (const x of [256, 768]) {
+    const side = ctx.createLinearGradient(x - 100, 0, x + 100, 0)
+    side.addColorStop(0, '#24151600')
+    side.addColorStop(.5, '#24151673')
+    side.addColorStop(1, '#24151600')
+    ctx.fillStyle = side
+    ctx.fillRect(x - 100, 0, 200, h)
+    ctx.fillStyle = ink
+    ctx.fillRect(x - 13, 0, 26, h)
+    ctx.fillStyle = accent
+    ctx.fillRect(x - 6, 0, 12, h)
+  }
+  ctx.strokeStyle = '#724d348a'
+  ctx.lineWidth = 2
+  ctx.setLineDash([5, 3])
+  for (const y of [71, 84, 488, 497]) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(w, y)
+    ctx.stroke()
+  }
+  const neck = ctx.createLinearGradient(0, 0, 0, 108)
+  neck.addColorStop(0, '#140b09bf')
+  neck.addColorStop(1, '#140b0900')
+  ctx.fillStyle = neck
+  ctx.fillRect(0, 0, w, 108)
 }
 
-// Seamless multi-scale grain. Different channels encode stone strata,
-// aggregate and fine grit, all mipmapped to keep the road stable at speed.
+export function jerseyMap() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2048
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  jersey(ctx, 1024, 512, false)
+  ctx.translate(1024, 0)
+  jersey(ctx, 1024, 512, true)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+// The gap between the two closest stones goes to zero at a joint. Warp
+// the sample positions with the grain to break up straight fracture lines.
+function joint(field, x, y) {
+  let first = Infinity, second = Infinity
+  for (let j = Math.floor(y) - 1; j <= Math.floor(y) + 1; j++) {
+    for (let i = Math.floor(x) - 1; i <= Math.floor(x) + 1; i++) {
+      const k = ((i & 7) + (j & 7) * 8) * 2
+      const dx = x - i - (.09 + .82 * field[k])
+      const dy = y - j - (.09 + .82 * field[k+1])
+      const d = dx * dx + dy * dy
+      if (d < first) { second = first; first = d }
+      else if (d < second) second = d
+    }
+  }
+  return Math.sqrt(second) - Math.sqrt(first)
+}
+
+// Four seamless mipmapped channels for ridges, aggregate, grit and joints.
 export function detailMap() {
   const rng = seed(141), n = 512
   const data = new Uint8Array(n * n * 4)
@@ -94,7 +151,8 @@ export function detailMap() {
     data[k++] = Math.min(255, edge * 230)
     data[k++] = Math.min(255, gravel * 250)
     data[k++] = 255 * (.54 * field[j * n + i] + .46 * rng())
-    data[k++] = 255
+    const gap = joint(field, 8 * i / n + .68 * gravel, 8 * j / n + .52 * edge)
+    data[k++] = Math.min(255, 360 * Math.sqrt(gap))
   }
   const map = new DataTexture(data, n, n)
   map.wrapS = map.wrapT = RepeatWrapping

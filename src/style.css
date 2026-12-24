@@ -260,6 +260,18 @@ progress::-moz-progress-bar { background: var(--accent); }
   #stats { gap: 1em; font-size: clamp(13px, 3.65vw, 15px); }
   #panel { max-width: 390px; }
   #panel .primary { width: 100%; }
+  [data-state="finish"] main {
+    align-items: flex-start;
+    background: linear-gradient(#071729d9, #081a2b70 34%, transparent 58%, #05162699 92%);
+    padding-top: max(8vh, 68px);
+  }
+  [data-state="finish"] .choices {
+    position: absolute;
+    bottom: max(4.5vh, var(--bottom));
+    width: min(88vw, 390px);
+    gap: 16px;
+  }
+  [data-state="finish"] #message { margin: 10px 0; }
   #message { line-height: 1.46; }
   #warning { top: max(16%, 92px); }
   [data-touch] #pace { bottom: calc(var(--bottom) + clamp(93px, 22vmin, 133px)); }

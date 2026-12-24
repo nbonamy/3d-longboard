@@ -3,8 +3,7 @@ import { coastline } from './coast.js'
 import { obstacles } from './obstacles.js'
 import { banner } from './landmarks.js'
 import { brushAtlas } from './brush.js'
-import { paint, jersey } from './art.js'
-import { materials, sky } from './light.js'
+import { haze, materials, sky, sunlight } from './light.js'
 import { ridingKit } from './kit.js'
 
 export function world(rider, rival) {
@@ -19,29 +18,27 @@ export function world(rider, rival) {
       for (const mesh of other) b.skinned(mesh)
       return b.finish()
     },
-    sky, aperture: 0,
+    sky,
     textures: {
       banner: banner(),
-      kit: paint(1024, 512, jersey),
-      blueKit: paint(1024, 512, (ctx, w, h) => jersey(ctx, w, h, true)),
       cutout: brushAtlas(),
     },
     atmosphere: { cover: .235, offset: 1.26 },
     lighting: {
-      sun: [-.66, .119, -.746], sunlight: [3.8, 2.26, 1.12], skyTint: [.79, .956, 1.16],
-      exposure: .91, ambient: .5, shadowRadius: 19,
+      sun: [-.66, .119, -.746], sunlight, skyTint: [.79, .956, 1.16],
+      exposure: .86, ambient: .45, shadowRadius: 19, fog: .063, fogRange: 18,
     },
     rendering: {
       camera: { near: .081, far: 2700, fov: 56 },
       shadow: { size: 2048, distance: 56, far: 126 },
-      sections: { nonCasters: [16] },
+      sections: { nonCasters: [15, 16] },
       hemisphere: .55,
-      temporal: false, volumetrics: false, reflections: false, environmentReflections: false,
+      temporal: false, volumetrics: { steps: 12 }, reflections: false, environmentReflections: false,
       basicSky: true,
       motionBlur: .27,
       sprites: { capacity: 96, color: [.73, .63, .51] },
       occlusion: { strength: .8 },
-      haze: { density: .00165, color: [.382, .407, .434], sunGlow: .125 },
+      haze,
       materials: materials(),
       groundShadows: [
         { size: [.62, 1.25], opacity: .53 },

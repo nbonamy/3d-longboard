@@ -110,17 +110,23 @@ export function poseRider() {
     const toe = side > 0 ? slide : 0
     // Load the inside arm progressively and lift the free hand to balance
     // the carve. The road solve below runs again after this weight shift.
-    const load = slide * (.47 + .44 * a.lean * side + .085 * Math.sin(a.time * 3.8))
+    const load = slide * (.82 * a.lean * side + .18 * Math.sin(a.time * 3.8))
     const onDeck = (x, y, z) => transform(deck.position, deck.quaternion, x, y, z)
     const hip = bone('pelvis')
     const sway = .01 * Math.sin(a.time * 2.45) + .004 * Math.sin(a.time * 6.7)
-    const height = mix(.728 - .161 * tuck - .046 * lean ** 2 + sway, .407, slide) - .024 * load
-    hip.position.copy(onDeck(-.111 - .087 * tuck + .034 * lean - .097 * slide + .05 * toe, height, .03 + .026 * tuck - .083 * slide + .078 * toe))
+    // Let the legs carry the turn. The hips cross the rail before the
+    // shoulder drops, while the ankles stay fixed in board space.
+    const edge = lean * (1 - .55 * tuck)
+    const across = -.095 - .105 * tuck + .38 * edge + .045 * edge ** 2
+    const height = mix(.777 - .204 * tuck - .026 * edge ** 2 + sway, .347, slide) - .043 * load
+    hip.position.copy(onDeck(mix(across, -.197, slide) + .156 * toe, height,
+      .03 + .026 * tuck - .083 * slide + .078 * toe + .054 * load))
     hip.quaternion.copy(deck.quaternion).multiply(Q(-.16 - .17 * tuck, -1.02 + .12 * tuck - .14 * slide,
-      -.08 * lean - .16 * slide * side - .39 * toe))
-    const pitch = -.45 - .86 * tuck + .08 * slide + .33 * toe + .6 * sway
-    const roll = -.29 * lean - (1.249 * slide + .05 * load) * side - .029 * toe
-    const torso = ride.clone().multiply(Q(pitch, -.28 + .24 * tuck + .16 * slide - .465 * toe, roll))
+      -.27 * edge - .16 * slide * side - .39 * toe))
+    const pitch = -.42 - .89 * tuck + .17 * edge ** 2 + .14 * slide + .25 * toe + .6 * sway - .107 * load
+    const roll = -.69 * edge - (1.148 * slide + .075 * load) * side - .032 * toe
+    const yaw = -.28 + .24 * tuck + .23 * edge ** 2 + .15 * slide - .385 * toe - .103 * load * side
+    const torso = ride.clone().multiply(Q(pitch, yaw, roll))
     orient(bone('torso'), torso)
     const look = road(a.s + a.speed * .63).heading - road(a.s).heading
     orient(bone('head'), ride.clone().multiply(Q(-.12 - .12 * tuck + .18 * toe, -look - .13 * a.steer, roll * .46)))
@@ -129,31 +135,39 @@ export function poseRider() {
       // Left foot leads, rear shoe is nearly perpendicular to the rail.
       const front = i < 0
       const ankle = onDeck(front ? -.032 : -.038, SOLE, front ? -.237 : .268)
-      const knee = onDeck((front ? .46 : .68) - .24 * tuck, .36, front ? -.89 - .18 * toe : -.074 - .02 * tuck)
+      const knee = onDeck((front ? .46 : .68) - .24 * tuck + .49 * edge,
+        .36, front ? -.89 - .18 * toe : -.074 - .02 * tuck)
       solve(i, ['thigh', 'shin', 'foot', 'knee'], ankle, knee,
         deck.quaternion.clone().multiply(Q(0, front ? -.66 : -1.13)))
 
       const shoulder = pos(bone('arm' + i))
       const reach = (x, y, z) => transform(shoulder, ride, x * i, y, z)
-      const wrist = reach(.175 + .17 * Math.abs(lean) + sway, -.516 + .05 * Math.abs(lean),
-        .12 * i - .09 * lean)
+      // Swing in an arc so the outside elbow stays open as the hand
+      // rises past shoulder height. The other glove hangs below the knee.
+      const outside = Math.max(0, -lean * i), inside = Math.max(0, lean * i)
+      const swing = .42 + outside * (1.84 - 1.15 * tuck) - .31 * inside + sway * 3
+      const wrist = reach(.584 * Math.sin(swing), -.584 * Math.cos(swing),
+        .14 * i + .068 * inside - .043 * outside)
       wrist.lerp(reach(-.138, .071 + .025 * i, .466 + .017 * i), tuck)
       wrist.addScaledVector(V(i, 0, .35).applyQuaternion(ride), .31 * tuck * (1 - tuck))
       // Flare the elbows before folding the hands behind the back. This
       // keeps the pole away from the reach axis along the entire arc.
-      const elbow = reach(.32, .03, .56).lerp(reach(1.03, .56, -.17), tuck)
-        .lerp(reach(.485, -.326, .34), tuck ** 5)
+      const elbow = reach(.27 - .12 * outside, .33 + .32 * outside, .56 - .12 * outside)
+        .lerp(reach(.74, .57, -.15), tuck).lerp(reach(.53, -.085, .28), tuck ** 5)
       // Unfold fingers through the same arc on entry and recovery. Chaining
       // shortest-path slerps can change hemispheres halfway through a blend.
       const free = 1 - tuck - slide
       const glove = ride.clone().multiply(Q(
         -1.16 * free - .13 * tuck - (i === side ? 0 : .64 * slide),
         -i * (.54 * free + 3.73 * tuck + (i === side ? 1.71 : 2.05) * slide),
-        -.16 * i * free))
+        i * (1.41 * outside - .16) * free))
+      // Rotate the palm inward around the length of the fingers without
+      // changing where they point. Unroll the wrist before planting.
+      glove.multiply(Q(0, 0, -i * 1.39 * free))
       if (i === side) {
         // Solve for the wrist from the puck, including its thickness and the
         // offset along the palm. The sole of the puck sits flush to the bank.
-        const palm = reach(.332 + .03 * load, -.52, .035)
+        const palm = reach(.342 + .089 * load, -.52, .032 + .061 * load)
         const floor = surface(palm, a.s)
         palm.y = floor.y
         const fingers = V(i, 0, .14).applyQuaternion(ride)
@@ -171,8 +185,8 @@ export function poseRider() {
         }
         elbow.lerp(reach(.24, -.16, .6), slide)
       } else {
-        wrist.lerp(reach(.475, -.18 + .19 * load, .315 - .045 * load), slide)
-        elbow.lerp(reach(.23, .25, .5), slide)
+        wrist.lerp(reach(.532 - .079 * load ** 2, -.089 + .259 * load, .211 - .061 * load), slide)
+        elbow.lerp(reach(.23, .25, .5), slide * slide)
       }
       wrist.sub(shoulder).clampLength(.15, ARM + FOREARM - .009).add(shoulder)
       solve(i, ['arm', 'forearm', 'hand', 'elbow'], wrist, elbow, glove)

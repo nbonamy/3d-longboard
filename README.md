@@ -29,6 +29,8 @@ Steer as you start a slide to choose the planted hand. Use a short slide to trim
 
 Pick a side around the parked vans, follow the arrows through the lane closures and keep right when the car approaches. Tucking lets you squeeze through a smaller gap. A close pass shows your clearance. If you hit an obstacle or run off the road, you keep rolling on a clear line. Each miss adds two seconds to the clock. R starts a fresh solo run.
 
+The clock stops at the finish line. You can ride again immediately while the camera follows the board past the lighthouse. Turn on reduced motion in your system settings before opening the game to hold the menu and finish shots still and disable motion blur.
+
 ## Multiplayer
 
 Open the same game in two browser windows. Choose **Multiplayer → Create room** in one. Tap the six-character code to copy it, then enter it under **Join with a code** in the other. The host selects **Start race**. Both boards roll on Go.

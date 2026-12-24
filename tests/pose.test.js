@@ -10,6 +10,43 @@ import { LENGTH, surface } from '../src/road.js'
 
 const point = (bone, ...xyz) => new Vector3(...xyz).applyMatrix4(bone.matrixWorld)
 
+test('a loaded carve carries the hips inside the turn and counterbalances with the outside arm', () => {
+  const { pose, bone } = poseRider()
+  for (const sign of [-1, 1]) {
+    const { base, ride } = pose({ ...run(), s: 208, lean: sign, steer: sign })
+    const inverse = ride.clone().invert()
+    const local = name => point(bone(name)).sub(base).applyQuaternion(inverse)
+    const hips = local('pelvis'), helmet = local('head')
+    assert.ok(hips.x * sign > .34 && helmet.x * sign > .69)
+    const outside = local('hand' + -sign), inside = local('hand' + sign)
+    assert.ok(outside.y > helmet.y && inside.y < hips.y)
+    assert.ok((inside.x - outside.x) * sign > .78)
+    for (const i of [-1, 1]) {
+      const heel = point(bone('foot' + i), 0, -SOLE, 0)
+      assert.ok(Math.abs(bone('deck').worldToLocal(heel).y) < .00001)
+    }
+  }
+})
+
+test('the raised arm folds smoothly through a tuck, slide and change of edge', () => {
+  const { pose, bone } = poseRider()
+  for (const side of [-1, 1]) {
+    const a = { ...run(), s: 16, angle: -.27 * side, lean: side, steer: side }
+    const joints = ['arm', 'forearm', 'hand'].map(name => bone(name + -side))
+    const rotations = joints.map(() => new Quaternion())
+    for (let tick = 0; tick < 170; tick++) {
+      if (tick) step(a, { steer: tick < 110 ? side : -side, tuck: tick < 57, slide: tick >= 57 && tick < 104 })
+      pose(a)
+      joints.forEach((joint, i) => {
+        const q = joint.getWorldQuaternion(new Quaternion())
+        if (tick) assert.ok(q.angleTo(rotations[i]) < Math.PI / 18, joint.name + ' on tick ' + tick)
+        rotations[i].copy(q)
+      })
+    }
+    assert.equal(a.penalty, 0)
+  }
+})
+
 test('both soles, inside puck and all four wheels stay planted through either slide', t => {
   const { pose, bone } = poseRider()
   let sole = 0, puck = 0, wheel = 0
@@ -38,6 +75,24 @@ test('both soles, inside puck and all four wheels stay planted through either sl
   }
   t.diagnostic('Max gaps in mm ' + JSON.stringify({ sole: sole * 1e3, wheel: wheel * 1e3, puck: puck * 1e3 }))
   assert.ok(sole < .00001 && wheel < .001 && puck < .0001)
+})
+
+test('loading a long drift lowers the hips and opens the free arm with the puck still planted', () => {
+  const { pose, bone } = poseRider()
+  for (const side of [-1, 1]) {
+    const height = load => {
+      const a = { ...run(), s: 710, slide: 1, slideSide: side, lean: side * load, slip: side * (.68 + .155 * load) }
+      const { base, ride } = pose(a)
+      const inv = ride.invert()
+      const local = name => point(bone(name)).sub(base).applyQuaternion(inv)
+      const p = point(bone('hand' + side), ...PUCK)
+      assert.ok(Math.abs(surface(p, a.s).y - p.y) < .0001)
+      return { seat: local('pelvis').y, hand: local('hand' + -side).y }
+    }
+    const out = height(-1), into = height(1)
+    assert.ok(out.seat - into.seat > .055)
+    assert.ok(into.hand - out.hand > .26)
+  }
 })
 
 test('no foot leaves the deck or puck digs into the road as the athlete changes posture', () => {
